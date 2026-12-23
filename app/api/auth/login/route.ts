@@ -2,9 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { supabaseAdmin } from "@/lib/supabase";
 import { signSession, sessionCookie } from "@/lib/auth";
+import { findStudent, findTeacher, findAdmin } from "@/lib/find-user";
 
 export async function POST(req: NextRequest) {
-  const { role, identifier, password } = await req.json();
+  const body = await req.json().catch(() => ({}));
+  const role = String(body.role || "");
+  const identifier = String(body.identifier || "").trim();
+  const password = String(body.password || "");
 
   if (!role || !identifier || !password) {
     return NextResponse.json({ error: "Missing fields" }, { status: 400 });
@@ -13,101 +17,68 @@ export async function POST(req: NextRequest) {
   const ip = req.headers.get("x-forwarded-for") || "unknown";
   const ua = req.headers.get("user-agent") || "unknown";
 
-  if (role === "admin") {
-    const { data: admin } = await supabaseAdmin
-      .from("admins")
-      .select("*")
-      .eq("email", identifier)
-      .single();
+  const invalid = () =>
+    NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
 
-    if (!admin) {
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
-    }
-
-    const valid = await bcrypt.compare(password, admin.password_hash);
-    if (!valid) {
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
-    }
-
+  async function finish(user: any, userRole: "admin" | "teacher" | "student", email: string) {
     await supabaseAdmin.from("login_logs").insert({
-      user_id: admin.id,
-      user_role: "admin",
-      user_name: admin.name,
-      user_email: admin.email,
+      user_id: user.id,
+      user_role: userRole,
+      user_name: user.name,
+      user_email: email,
       ip_address: ip,
       user_agent: ua,
     });
-
-    const token = signSession({ id: admin.id, role: "admin", name: admin.name });
-    const res = NextResponse.json({ ok: true, role: "admin", name: admin.name });
+    const token = signSession({ id: user.id, role: userRole, name: user.name });
+    const res = NextResponse.json({ ok: true, role: userRole, name: user.name });
     res.headers.set("Set-Cookie", sessionCookie(token));
     return res;
+  }
+
+  if (role === "admin") {
+    const admin = await findAdmin(identifier);
+    if (!admin) return invalid();
+    const valid = await bcrypt.compare(password, admin.password_hash);
+    if (!valid) return invalid();
+    return finish(admin, "admin", admin.email);
   }
 
   if (role === "teacher") {
-    const { data: teacher } = await supabaseAdmin
-      .from("teachers")
-      .select("*")
-      .eq("email", identifier)
-      .single();
-
-    if (!teacher) {
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
-    }
-
+    const teacher = await findTeacher(identifier);
+    if (!teacher) return invalid();
     const valid = await bcrypt.compare(password, teacher.password_hash);
-    if (!valid) {
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
-    }
-
-    await supabaseAdmin.from("login_logs").insert({
-      user_id: teacher.id,
-      user_role: "teacher",
-      user_name: teacher.name,
-      user_email: teacher.email,
-      ip_address: ip,
-      user_agent: ua,
-    });
-
-    const token = signSession({ id: teacher.id, role: "teacher", name: teacher.name });
-    const res = NextResponse.json({ ok: true, role: "teacher", name: teacher.name });
-    res.headers.set("Set-Cookie", sessionCookie(token));
-    return res;
+    if (!valid) return invalid();
+    return finish(teacher, "teacher", teacher.email);
   }
 
   if (role === "student") {
-    const { data: student } = await supabaseAdmin
-      .from("students")
-      .select("*")
-      .or(`email.eq.${identifier},phone.eq.${identifier}`)
-      .single();
-
-    if (!student) {
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
-    }
-
-    if (student.is_disabled) {
-      return NextResponse.json({ error: "Your account has been disabled. Contact your teacher." }, { status: 403 });
-    }
+    const student = await findStudent(identifier);
+    if (!student) return invalid();
 
     const valid = await bcrypt.compare(password, student.password_hash);
-    if (!valid) {
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+    if (!valid) return invalid();
+
+    // Status checks happen only after the password is correct
+    if (student.approval_status === "pending") {
+      return NextResponse.json(
+        { error: "Your account is waiting for approval. We will contact you on WhatsApp once it is approved." },
+        { status: 403 }
+      );
+    }
+    if (student.approval_status === "rejected") {
+      return NextResponse.json(
+        { error: "Your registration was not approved. Please contact support." },
+        { status: 403 }
+      );
+    }
+    if (student.is_disabled) {
+      return NextResponse.json(
+        { error: "Your account has been disabled. Contact your teacher." },
+        { status: 403 }
+      );
     }
 
-    await supabaseAdmin.from("login_logs").insert({
-      user_id: student.id,
-      user_role: "student",
-      user_name: student.name,
-      user_email: student.email || student.phone,
-      ip_address: ip,
-      user_agent: ua,
-    });
-
-    const token = signSession({ id: student.id, role: "student", name: student.name });
-    const res = NextResponse.json({ ok: true, role: "student", name: student.name });
-    res.headers.set("Set-Cookie", sessionCookie(token));
-    return res;
+    return finish(student, "student", student.email || student.phone || "");
   }
 
   return NextResponse.json({ error: "Invalid role" }, { status: 400 });
