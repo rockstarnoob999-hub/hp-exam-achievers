@@ -133,6 +133,7 @@ export default function AdminDashboard() {
         </div>
         <div className="flex items-center gap-3">
           <Link href="/" className="text-xs text-gray-400 hover:text-navy">Home</Link>
+          <Link href="/admin/requests" className="text-xs bg-yellow-50 text-yellow-700 border border-yellow-200 px-2.5 py-1 rounded-lg font-medium">Requests</Link>
           <button onClick={handleLogout} className="text-xs text-gray-400 hover:text-red-500 transition">Logout</button>
         </div>
       </header>
