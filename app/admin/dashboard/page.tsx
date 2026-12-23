@@ -18,7 +18,7 @@ type Student = {
   phone: string | null;
   is_disabled: boolean;
   attempts_allowed: number;
-  teacher_id: string;
+  teacher_id: string | null;
   teachers: { name: string } | null;
 };
 
@@ -47,6 +47,8 @@ export default function AdminDashboard() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [logs, setLogs] = useState<Log[]>([]);
+  const [pendingStudents, setPendingStudents] = useState(0);
+  const [pendingResets, setPendingResets] = useState(0);
   const [loading, setLoading] = useState(true);
   const [showAddTeacher, setShowAddTeacher] = useState(false);
   const [editTeacher, setEditTeacher] = useState<Teacher | null>(null);
@@ -54,28 +56,34 @@ export default function AdminDashboard() {
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
 
+  const pendingTotal = pendingStudents + pendingResets;
+
   async function loadAll() {
     setLoading(true);
-    const [statsRes, teachersRes, studentsRes, logsRes] = await Promise.all([
+    const [statsRes, teachersRes, studentsRes, logsRes, requestsRes] = await Promise.all([
       fetch("/api/admin/stats"),
       fetch("/api/admin/teachers"),
       fetch("/api/admin/students"),
       fetch("/api/admin/logs?limit=100"),
+      fetch("/api/admin/requests"),
     ]);
 
-    if (statsRes.status === 401) { router.push("/login"); return; }
+    if (statsRes.status === 401) { router.push("/login?role=admin"); return; }
 
-    const [statsData, teachersData, studentsData, logsData] = await Promise.all([
+    const [statsData, teachersData, studentsData, logsData, requestsData] = await Promise.all([
       statsRes.json(),
       teachersRes.json(),
       studentsRes.json(),
       logsRes.json(),
+      requestsRes.json().catch(() => ({})),
     ]);
 
     setStats(statsData);
     setTeachers(teachersData.teachers || []);
     setStudents(studentsData.students || []);
     setLogs(logsData.logs || []);
+    setPendingStudents((requestsData.pending_students || []).length);
+    setPendingResets((requestsData.resets || []).length);
     setLoading(false);
   }
 
@@ -132,8 +140,17 @@ export default function AdminDashboard() {
           <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-medium">Admin</span>
         </div>
         <div className="flex items-center gap-3">
+          <Link
+            href="/admin/requests"
+            className="relative text-xs bg-yellow-50 text-yellow-800 border border-yellow-300 px-3 py-1.5 rounded-lg font-semibold hover:bg-yellow-100 transition">
+            Requests
+            {pendingTotal > 0 && (
+              <span className="absolute -top-2 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
+                {pendingTotal}
+              </span>
+            )}
+          </Link>
           <Link href="/" className="text-xs text-gray-400 hover:text-navy">Home</Link>
-          <Link href="/admin/requests" className="text-xs bg-yellow-50 text-yellow-700 border border-yellow-200 px-2.5 py-1 rounded-lg font-medium">Requests</Link>
           <button onClick={handleLogout} className="text-xs text-gray-400 hover:text-red-500 transition">Logout</button>
         </div>
       </header>
@@ -146,6 +163,19 @@ export default function AdminDashboard() {
       )}
 
       <div className="max-w-6xl mx-auto px-4 py-4">
+
+        {pendingTotal > 0 && (
+          <Link
+            href="/admin/requests"
+            className="block mb-4 p-4 rounded-2xl bg-yellow-50 border border-yellow-300 hover:bg-yellow-100 transition">
+            <p className="font-semibold text-yellow-900 text-sm">
+              {pendingTotal} request{pendingTotal !== 1 ? "s" : ""} waiting for you
+            </p>
+            <p className="text-xs text-yellow-800 mt-0.5">
+              {pendingStudents} new student ID{pendingStudents !== 1 ? "s" : ""} to approve, {pendingResets} password reset{pendingResets !== 1 ? "s" : ""}. Tap to open.
+            </p>
+          </Link>
+        )}
 
         <div className="flex gap-2 overflow-x-auto pb-2 mb-6 scrollbar-hide">
           {tabs.map((t) => (
@@ -174,11 +204,11 @@ export default function AdminDashboard() {
               <div>
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
                   {[
-                    { label: "Teachers", value: stats.total_teachers, color: "text-blue-600", bg: "bg-blue-50", border: "border-blue-200", icon: "👨‍🏫" },
-                    { label: "Students", value: stats.total_students, color: "text-green-600", bg: "bg-green-50", border: "border-green-200", icon: "👨‍🎓" },
-                    { label: "Mocks", value: stats.total_mocks, color: "text-yellow-600", bg: "bg-yellow-50", border: "border-yellow-200", icon: "📝" },
-                    { label: "Submitted", value: stats.total_attempts, color: "text-purple-600", bg: "bg-purple-50", border: "border-purple-200", icon: "✅" },
-                    { label: "Logins", value: stats.total_logins, color: "text-red-600", bg: "bg-red-50", border: "border-red-200", icon: "🔐" },
+                    { label: "Teachers", value: stats.total_teachers, color: "text-blue-600", border: "border-blue-200", icon: "👨‍🏫" },
+                    { label: "Students", value: stats.total_students, color: "text-green-600", border: "border-green-200", icon: "👨‍🎓" },
+                    { label: "Mocks", value: stats.total_mocks, color: "text-yellow-600", border: "border-yellow-200", icon: "📝" },
+                    { label: "Submitted", value: stats.total_attempts, color: "text-purple-600", border: "border-purple-200", icon: "✅" },
+                    { label: "Logins", value: stats.total_logins, color: "text-red-600", border: "border-red-200", icon: "🔐" },
                   ].map((s) => (
                     <div key={s.label} className={"bg-white rounded-2xl p-4 border shadow-sm " + s.border}>
                       <div className="flex items-center justify-between mb-2">
@@ -216,6 +246,9 @@ export default function AdminDashboard() {
                       </div>
                     </div>
                   ))}
+                  {logs.length === 0 && (
+                    <p className="text-center text-gray-400 py-6">No login activity yet.</p>
+                  )}
                 </div>
               </div>
             )}
@@ -285,7 +318,7 @@ export default function AdminDashboard() {
                           )}
                         </div>
                         <p className="text-xs text-gray-400 truncate">{s.email || s.phone}</p>
-                        <p className="text-xs text-gray-300">Teacher: {s.teachers?.name || "Unknown"}</p>
+                        <p className="text-xs text-gray-300">Teacher: {s.teachers?.name || "None"}</p>
                       </div>
                       <div className="flex gap-2 flex-shrink-0">
                         <button onClick={() => setEditStudent(s)}
@@ -546,7 +579,7 @@ function EditStudentModal({ student, onClose, onSaved }: { student: Student; onC
     <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
       <div className="bg-white rounded-t-3xl sm:rounded-2xl p-6 w-full sm:max-w-md shadow-2xl">
         <h2 className="font-bold text-navy text-lg mb-1">Edit Student</h2>
-        <p className="text-sm text-gray-400 mb-4">{student.name} - {student.teachers?.name}</p>
+        <p className="text-sm text-gray-400 mb-4">{student.name} - {student.teachers?.name || "No teacher"}</p>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
             <label className="text-xs text-gray-400">New Password (leave blank to keep current)</label>
