@@ -17,14 +17,12 @@ export async function GET(req: NextRequest) {
   }
 
   if (session.role === "student") {
-    // Get student record to find attempts_allowed
     const { data: student } = await supabaseAdmin
       .from("students")
       .select("attempts_allowed")
       .eq("id", session.id)
       .single();
 
-    // Get assigned mocks
     const { data: assignments, error } = await supabaseAdmin
       .from("mock_assignments")
       .select("mocks(*)")
@@ -57,12 +55,17 @@ export async function POST(req: NextRequest) {
     title, exam_name, description, duration_minutes, negative_marking,
     passing_marks, start_date, end_date, instructions,
     randomize_questions, show_result_immediately, show_correct_answers,
-    leaderboard_enabled, access_password,
+    leaderboard_enabled, access_password, expected_cutoff, cutoff_note,
   } = body;
 
   if (!title || !duration_minutes || !access_password) {
     return NextResponse.json({ error: "Title, duration, and access password are required" }, { status: 400 });
   }
+
+  const cutoff =
+    expected_cutoff === null || expected_cutoff === undefined || expected_cutoff === ""
+      ? null
+      : Number(expected_cutoff);
 
   const { data, error } = await supabaseAdmin
     .from("mocks")
@@ -78,6 +81,8 @@ export async function POST(req: NextRequest) {
       show_correct_answers: show_correct_answers !== false,
       leaderboard_enabled: leaderboard_enabled !== false,
       access_password,
+      expected_cutoff: cutoff !== null && Number.isFinite(cutoff) ? cutoff : null,
+      cutoff_note: cutoff_note ? String(cutoff_note) : null,
       is_published: true,
     })
     .select()

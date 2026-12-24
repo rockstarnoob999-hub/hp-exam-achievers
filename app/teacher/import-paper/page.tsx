@@ -2,12 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import {
-  parsePaperText,
-  parseAnswerKey,
-  applyAnswerKey,
-  type Opt,
-} from "@/lib/paper-parser";
+import { parsePaperText, parseAnswerKey, applyAnswerKey, type Opt } from "@/lib/paper-parser";
 
 const SUBJECTS = [
   "Computer", "Maths", "English", "Reasoning", "HP GK", "Indian GK", "Hindi",
@@ -21,11 +16,17 @@ const SUBJECTS = [
 type EditQ = {
   uid: number;
   number: number;
+  qid: string;
   question_text: string;
   option_a: string;
   option_b: string;
   option_c: string;
   option_d: string;
+  question_text_hi: string;
+  option_a_hi: string;
+  option_b_hi: string;
+  option_c_hi: string;
+  option_d_hi: string;
   correct_option: Opt | "";
   issues: string[];
 };
@@ -101,6 +102,7 @@ export default function ImportPaperPage() {
 
   const [notes, setNotes] = useState<string[]>([]);
   const [detected, setDetected] = useState<string[]>([]);
+  const [formatLabel, setFormatLabel] = useState("");
 
   const [title, setTitle] = useState("");
   const [examName, setExamName] = useState("");
@@ -113,6 +115,7 @@ export default function ImportPaperPage() {
   const [bankSubject, setBankSubject] = useState(SUBJECTS[0]);
   const [questions, setQuestions] = useState<EditQ[]>([]);
   const [onlyFlagged, setOnlyFlagged] = useState(false);
+  const [showHindi, setShowHindi] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<any>(null);
@@ -144,9 +147,11 @@ export default function ImportPaperPage() {
       }
 
       const parsed = parsePaperText(pages);
+      const preview = pages.join("\n\n").slice(0, 2500);
+
       if (parsed.questions.length === 0) {
         setError("No questions were found. The text of the PDF is shown below, so you can see what the importer was able to read.");
-        setSample(pages.join("\n\n").slice(0, 2500));
+        setSample(preview);
         return;
       }
 
@@ -163,21 +168,32 @@ export default function ImportPaperPage() {
       }
 
       const noteList: string[] = [...parsed.warnings];
+      let keyTitle: string | null = null;
+
       if (keyContent.trim()) {
-        const keyMap = parseAnswerKey(keyContent, parsed.questions.length);
-        const matched = applyAnswerKey(parsed.questions, keyMap);
+        const key = parseAnswerKey(keyContent, parsed.questions.length);
+        keyTitle = key.title;
+        const matched = applyAnswerKey(parsed.questions, key);
         if (matched === 0) {
-          noteList.push("No answers could be read from the answer key. If it is a scanned PDF, paste the answers into the box instead, or choose them by hand below.");
+          if (key.byQid.size > 0) {
+            noteList.push("The answer key was read, but none of its question IDs match this paper. It may be the key for a different set or shift.");
+          } else {
+            noteList.push("No answers could be read from the answer key. If it is a scanned PDF, paste the answers into the box instead, or choose them by hand below.");
+          }
         } else if (matched < parsed.questions.length) {
-          noteList.push("Answers were found for " + matched + " of " + parsed.questions.length + " questions. Choose the missing ones by hand, or remove those questions (for example, questions cancelled by the commission).");
+          noteList.push("Answers were found for " + matched + " of " + parsed.questions.length + " questions. Choose the missing ones by hand, or remove those questions.");
         }
-      } else {
+        if (key.dropped.length > 0) {
+          noteList.push("The key marks question(s) " + key.dropped.join(", ") + " as dropped. Remove them here, or the students will be marked on questions the commission cancelled.");
+        }
+      } else if (parsed.format !== "response-sheet") {
         noteList.push("No answer key was given. Choose the answer for each question below.");
       }
 
       const found: string[] = [];
-      setTitle(parsed.title);
+      setTitle(keyTitle || parsed.title);
       setExamName(parsed.exam_name);
+      if (keyTitle) found.push("title from the answer key");
 
       if (parsed.duration_minutes !== null) {
         setDuration(parsed.duration_minutes);
@@ -200,6 +216,14 @@ export default function ImportPaperPage() {
         setNegative(0);
       }
 
+      setFormatLabel(
+        parsed.format === "bilingual"
+          ? "Detected: bilingual paper (English and Hindi)"
+          : parsed.format === "response-sheet"
+          ? "Detected: candidate response sheet"
+          : "Detected: ordinary question paper"
+      );
+      setShowHindi(parsed.questions.some((q) => q.question_text_hi));
       setPassword(randomPassword());
       setInstructions("");
       setAddToBank(false);
@@ -208,18 +232,24 @@ export default function ImportPaperPage() {
         parsed.questions.map((q, i) => ({
           uid: i,
           number: q.number,
+          qid: q.qid,
           question_text: q.question_text,
           option_a: q.option_a,
           option_b: q.option_b,
           option_c: q.option_c,
           option_d: q.option_d,
+          question_text_hi: q.question_text_hi,
+          option_a_hi: q.option_a_hi,
+          option_b_hi: q.option_b_hi,
+          option_c_hi: q.option_c_hi,
+          option_d_hi: q.option_d_hi,
           correct_option: q.correct_option,
           issues: q.issues,
         }))
       );
       setNotes(noteList);
       setDetected(found);
-      setSample(pages.join("\n\n").slice(0, 2500));
+      setSample(preview);
       setStep("preview");
     } catch (err: any) {
       setError(
@@ -236,9 +266,9 @@ export default function ImportPaperPage() {
     setQuestions((prev) => prev.map((q) => (q.uid === uid ? { ...q, ...patch } : q)));
   }
 
-  function setOption(uid: number, opt: Opt, value: string) {
+  function setField(uid: number, field: string, value: string) {
     setQuestions((prev) =>
-      prev.map((q) => (q.uid === uid ? ({ ...q, ["option_" + opt]: value } as EditQ) : q))
+      prev.map((q) => (q.uid === uid ? ({ ...q, [field]: value } as EditQ) : q))
     );
   }
 
@@ -287,6 +317,11 @@ export default function ImportPaperPage() {
             option_b: q.option_b,
             option_c: q.option_c,
             option_d: q.option_d,
+            question_text_hi: q.question_text_hi,
+            option_a_hi: q.option_a_hi,
+            option_b_hi: q.option_b_hi,
+            option_c_hi: q.option_c_hi,
+            option_d_hi: q.option_d_hi,
             correct_option: q.correct_option,
           })),
         }),
@@ -337,19 +372,19 @@ export default function ImportPaperPage() {
           <form onSubmit={handleRead} className="space-y-4">
             <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
               <p className="font-semibold text-navy mb-1">1. Question paper (PDF)</p>
-              <p className="text-xs text-gray-400 mb-3">The PDF must contain real text. You should be able to select words with the mouse.</p>
+              <p className="text-xs text-gray-400 mb-3">The PDF must contain real text. You should be able to select words with the mouse. English papers and English + Hindi papers both work.</p>
               <input type="file" accept=".pdf,application/pdf" className="input-field text-sm"
                 onChange={(e) => setPaperFile(e.target.files?.[0] || null)} />
             </div>
 
             <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
               <p className="font-semibold text-navy mb-1">2. Answer key (optional)</p>
-              <p className="text-xs text-gray-400 mb-3">Upload the key as a PDF or text file. Use the key for one set only (A, B, C or D).</p>
+              <p className="text-xs text-gray-400 mb-3">Upload the key as a PDF or text file. Use the key for one set only (A, B, C or D). Keys that list question IDs are matched by ID.</p>
               <input type="file" accept=".pdf,application/pdf,.txt,text/plain" className="input-field text-sm"
                 onChange={(e) => setKeyFile(e.target.files?.[0] || null)} />
               <p className="text-xs text-gray-400 mt-3 mb-1">Or paste the answers here, for example: 1-A 2-C 3-B 4-D</p>
-              <textarea className="input-field text-sm" rows={3} value={keyText}
-                onChange={(e) => setKeyText(e.target.value)} placeholder="1 A  2 C  3 B ..." />
+              <textarea className="input-field text-sm" rows={4} value={keyText}
+                onChange={(e) => setKeyText(e.target.value)} placeholder="1-A 2-C 3-B ..." />
             </div>
 
             {error && (
@@ -373,6 +408,8 @@ export default function ImportPaperPage() {
 
         {step === "preview" && (
           <>
+            {formatLabel && <p className="text-xs text-gray-500 mb-3">{formatLabel}</p>}
+
             <div className="grid grid-cols-3 gap-3 mb-4">
               <div className="bg-white rounded-2xl border border-blue-100 p-3 text-center">
                 <p className="text-xs text-gray-400">Questions</p>
@@ -395,14 +432,14 @@ export default function ImportPaperPage() {
             )}
             {detected.length > 0 && (
               <p className="text-xs text-gray-500 mb-4">
-                Found in the paper and filled in for you: {detected.join(", ")}. Please check these below.
+                Found in the files and filled in for you: {detected.join(", ")}. Please check these below.
               </p>
             )}
 
             <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm mb-5 space-y-3">
               <p className="font-semibold text-navy">Mock details</p>
               <div>
-                <label className="text-xs text-gray-400">Title (read from the paper heading)</label>
+                <label className="text-xs text-gray-400">Title</label>
                 <input className="input-field mt-1" value={title} onChange={(e) => setTitle(e.target.value)} />
               </div>
               <div>
@@ -448,12 +485,18 @@ export default function ImportPaperPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <p className="font-semibold text-navy">Questions</p>
-              <label className="flex items-center gap-2 text-xs text-gray-600 cursor-pointer">
-                <input type="checkbox" checked={onlyFlagged} onChange={(e) => setOnlyFlagged(e.target.checked)} />
-                Show only the ones that need attention
-              </label>
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="flex items-center gap-2 text-xs text-gray-600 cursor-pointer">
+                  <input type="checkbox" checked={showHindi} onChange={(e) => setShowHindi(e.target.checked)} />
+                  Show Hindi fields
+                </label>
+                <label className="flex items-center gap-2 text-xs text-gray-600 cursor-pointer">
+                  <input type="checkbox" checked={onlyFlagged} onChange={(e) => setOnlyFlagged(e.target.checked)} />
+                  Only ones that need attention
+                </label>
+              </div>
             </div>
             <p className="text-xs text-gray-400 mb-3">Tap a letter to choose the correct answer. The green letter is the answer.</p>
 
@@ -493,9 +536,24 @@ export default function ImportPaperPage() {
                         {opt.toUpperCase()}
                       </button>
                       <input className="input-field text-sm flex-1" value={(q as any)["option_" + opt]}
-                        onChange={(e) => setOption(q.uid, opt, e.target.value)} />
+                        onChange={(e) => setField(q.uid, "option_" + opt, e.target.value)} />
                     </div>
                   ))}
+
+                  {showHindi && (
+                    <div className="mt-3 pt-3 border-t border-dashed border-orange-200">
+                      <p className="text-xs font-semibold text-orange-600 mb-1">Hindi (optional)</p>
+                      <textarea className="input-field text-sm" rows={2} value={q.question_text_hi}
+                        onChange={(e) => update(q.uid, { question_text_hi: e.target.value })} />
+                      {(["a", "b", "c", "d"] as const).map((opt) => (
+                        <div key={opt} className="flex items-center gap-2 mt-2">
+                          <span className="w-8 text-center text-xs font-bold text-orange-500 flex-shrink-0">{opt.toUpperCase()}</span>
+                          <input className="input-field text-sm flex-1" value={(q as any)["option_" + opt + "_hi"]}
+                            onChange={(e) => setField(q.uid, "option_" + opt + "_hi", e.target.value)} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
               {shown.length === 0 && (
