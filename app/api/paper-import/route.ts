@@ -2,8 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getSession } from "@/lib/auth";
 
+// Removes characters that Postgres cannot store (null bytes, stray control
+// characters, broken half-pairs of emoji/Unicode) and trims the text.
+function clean(s: string): string {
+  return s
+    .replace(/\u0000/g, "")
+    .replace(/[\u0001-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
+}
+
 function str(v: unknown, max: number): string {
-  return typeof v === "string" ? v.trim().slice(0, max) : "";
+  return typeof v === "string" ? clean(v.trim().slice(0, max)).trim() : "";
 }
 
 export async function POST(req: NextRequest) {
@@ -105,7 +114,10 @@ export async function POST(req: NextRequest) {
 
   if (mockError || !mock) {
     console.error("paper import: mock insert failed:", mockError?.message);
-    return NextResponse.json({ error: "Could not create the mock. Please try again." }, { status: 500 });
+    return NextResponse.json(
+      { error: "Could not create the mock: " + String(mockError?.message || "unknown error").slice(0, 250) },
+      { status: 500 }
+    );
   }
 
   const questionRows = questions.map((q, i) => ({
@@ -128,10 +140,17 @@ export async function POST(req: NextRequest) {
   for (let i = 0; i < questionRows.length; i += 100) {
     const { error } = await supabaseAdmin.from("questions").insert(questionRows.slice(i, i + 100));
     if (error) {
-      console.error("paper import: question insert failed:", error.message);
-      await supabaseAdmin.from("mocks").delete().eq("id", mock.id);
+      console.error("paper import: question insert failed:", error.message, error.details, error.hint);
+      const { error: delError } = await supabaseAdmin.from("mocks").delete().eq("id", mock.id);
+      const detail = String(error.message || "unknown error").slice(0, 250);
       return NextResponse.json(
-        { error: "Could not save the questions, so nothing was created. Please try again." },
+        {
+          error:
+            "Could not save the questions. Database says: " + detail + ". " +
+            (delError
+              ? "An empty mock may be left on your dashboard. Please delete it."
+              : "Nothing was created."),
+        },
         { status: 500 }
       );
     }
@@ -161,7 +180,9 @@ export async function POST(req: NextRequest) {
       const { error } = await supabaseAdmin.from("question_bank").insert(bankRows.slice(i, i + 100));
       if (error) {
         console.error("paper import: bank insert failed:", error.message);
-        bankError = "The mock was created, but the questions could not be added to the question bank.";
+        bankError =
+          "The mock was created, but the questions could not be added to the question bank: " +
+          String(error.message || "").slice(0, 200);
         break;
       }
       bankAdded += Math.min(100, bankRows.length - i);
