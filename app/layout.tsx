@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import GlobalBack from "@/components/GlobalBack";
 
 export const metadata: Metadata = {
   title: "HP Exam Achievers - Mock Tests for HP Government Exams",
-  description: "Himachal Pradesh No.1 mock test platform. Timed tests, instant results, Hindi support, live leaderboard. Starting at Rs 9.",
+  description: "Mock tests for Himachal Pradesh government exams. Timed tests, instant results, Hindi support, live leaderboard. Free mocks and paid mocks starting at Rs 9.",
   keywords: "HPSSC mock test, HP exam, JOA IT mock, HPRCA mock test, Himachal Pradesh exam preparation",
 };
 
@@ -18,10 +19,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#0f172a" />
+        <meta name="theme-color" content="#0F766E" />
       </head>
       <body className="bg-gray-50 text-gray-900 antialiased">
         {children}
+        <GlobalBack />
       </body>
     </html>
   );

@@ -85,7 +85,7 @@ export default function FreeMocksPage() {
                   </span>
                 )}
                 <h2 className="font-bold text-[#1F2937] mb-3">{m.title}</h2>
-                <div className="grid grid-cols-3 gap-2 text-center text-xs mb-4">
+                <div className="grid grid-cols-3 gap-2 text-center text-xs mb-3">
                   <div className="bg-[#FAF6EE] border border-[#EFE4CF] rounded-xl p-2">
                     <p className="text-[#9A8B72]">Questions</p>
                     <p className="font-bold text-[#1F2937]">{m.question_count}</p>
@@ -102,11 +102,16 @@ export default function FreeMocksPage() {
                 <p className="text-xs text-[#9A8B72] mb-4">
                   {m.attempts > 0 ? m.attempts + " people have taken this" : "Be the first to take this"}
                 </p>
-                <Link
-                  href={"/free/" + m.id}
-                  className="mt-auto block text-center py-2.5 rounded-xl font-semibold text-white bg-[#0F766E] hover:bg-[#0B5E58] transition">
-                  Start free test
-                </Link>
+                <div className="mt-auto flex gap-2">
+                  <Link href={"/free/" + m.id}
+                    className="flex-1 text-center py-2.5 rounded-xl font-semibold text-white bg-[#0F766E] hover:bg-[#0B5E58] transition">
+                    Start free test
+                  </Link>
+                  <Link href={"/free/leaderboard/" + m.id}
+                    className="px-3 py-2.5 rounded-xl text-sm font-semibold border border-[#0F766E] text-[#0F766E] hover:bg-teal-50 transition">
+                    Leaderboard
+                  </Link>
+                </div>
               </div>
             ))}
           </div>

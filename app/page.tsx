@@ -1,158 +1,193 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 
-function useCountUp(target: number, duration: number = 2000, start: boolean = false) {
-  const [count, setCount] = useState(0);
-  useEffect(() => {
-    if (!start) return;
-    let startTime: number | null = null;
-    function step(timestamp: number) {
-      if (!startTime) startTime = timestamp;
-      const progress = Math.min((timestamp - startTime) / duration, 1);
-      const ease = 1 - Math.pow(1 - progress, 3);
-      setCount(Math.floor(ease * target));
-      if (progress < 1) requestAnimationFrame(step);
-    }
-    requestAnimationFrame(step);
-  }, [target, duration, start]);
-  return count;
+type FreeMock = {
+  id: string;
+  title: string;
+  exam_name: string | null;
+  duration_minutes: number;
+  total_marks: number;
+  question_count: number;
+  attempts: number;
+};
+
+type Stats = { students: number; tests: number; mocks: number };
+
+const WHATSAPP_NUMBER = "917559573410";
+const WHATSAPP_MESSAGE = "Hello, I want to know about the mock tests on HP Exam Achievers. Please share details.";
+const CONTACT_EMAIL = "rulebreakers299@gmail.com";
+
+// Add REAL student reviews here when you have them (with their permission).
+// The Reviews section stays hidden while this list is empty.
+const REVIEWS: { name: string; place: string; rating: number; text: string }[] = [];
+
+const FEATURES = [
+  { icon: "⏱️", title: "Timer with auto-submit", desc: "The test submits itself when time ends, just like the real exam." },
+  { icon: "🖥️", title: "Real exam layouts", desc: "Practise in the computer CBT layout or the HPRCA tablet OMR layout." },
+  { icon: "📊", title: "Instant results", desc: "Score, accuracy, rank and a full answer review the moment you submit." },
+  { icon: "🇮🇳", title: "Hindi and English", desc: "Switch between Hindi and English during the test, where available." },
+  { icon: "🔄", title: "Resume if internet drops", desc: "Close the tab by mistake? Your answers and remaining time are restored." },
+  { icon: "🏆", title: "Leaderboard", desc: "See where you stand among everyone who took the same test." },
+];
+
+const STEPS = [
+  { n: "1", title: "Try a free mock", desc: "No login needed. Enter your name and district and start." },
+  { n: "2", title: "Create your student ID", desc: "Sign up once. We approve your ID and you can log in." },
+  { n: "3", title: "Get full mocks", desc: "Message us on WhatsApp. Full mocks start at Rs 9." },
+];
+
+function openWhatsApp() {
+  window.open("https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(WHATSAPP_MESSAGE), "_blank");
 }
 
 function LiveClock() {
-  const [time, setTime] = useState(new Date());
+  const [now, setNow] = useState<Date | null>(null);
+
   useEffect(() => {
-    const timer = setInterval(() => setTime(new Date()), 1000);
-    return () => clearInterval(timer);
+    setNow(new Date());
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
   }, []);
-  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const hours = time.getHours();
-  const mins = time.getMinutes().toString().padStart(2, "0");
-  const secs = time.getSeconds().toString().padStart(2, "0");
-  const ampm = hours >= 12 ? "PM" : "AM";
-  const displayHours = (hours % 12 || 12).toString().padStart(2, "0");
+
+  if (!now) return <div className="hidden lg:block w-52 h-8" />;
+
+  const time = now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
+  const date = now.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
   return (
-    <div className="hidden md:flex items-center gap-2 bg-white border border-gray-100 rounded-xl px-3 py-1.5 shadow-sm">
-      <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></div>
-      <span className="text-xs font-mono text-gray-600">
-        <span className="font-bold text-gray-900">{displayHours}:{mins}:{secs}</span>
-        <span className="text-gray-400 ml-1">{ampm}</span>
-        <span className="text-gray-200 mx-1.5">|</span>
-        <span className="text-gray-500">{days[time.getDay()]} {time.getDate()} {months[time.getMonth()]} {time.getFullYear()}</span>
+    <div className="hidden lg:flex items-center gap-2 bg-white/80 border border-[#E8DCC6] rounded-xl px-3 py-1.5">
+      <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+      <span className="text-xs font-mono text-[#6B5B45]">
+        <b className="text-[#1F2937]">{time}</b>
+        <span className="mx-1.5 text-[#D8CBB0]">|</span>
+        {date}
       </span>
     </div>
   );
 }
 
-const features = [
-  { icon: "⏱️", title: "Auto-Submit Timer", desc: "Set duration once. Test submits when time runs out.", gradient: "from-blue-500 to-cyan-500" },
-  { icon: "🔐", title: "Unique Student Login", desc: "Every student gets their own secure password.", gradient: "from-purple-500 to-pink-500" },
-  { icon: "📊", title: "Instant Results", desc: "Score, rank and full answer review immediately after submit.", gradient: "from-orange-500 to-red-500" },
-  { icon: "🇮🇳", title: "Hindi + English", desc: "Toggle between Hindi and English during the exam.", gradient: "from-green-500 to-emerald-500" },
-  { icon: "📱", title: "Mobile First", desc: "Swipe between questions. Full CBT on any device.", gradient: "from-indigo-500 to-blue-500" },
-  { icon: "🏆", title: "Live Leaderboard", desc: "Real-time rankings among all students.", gradient: "from-yellow-500 to-orange-500" },
-];
-
-const reviews = [
-  { name: "Rahul Sharma", location: "Shimla, HP", rating: 5, text: "Best platform for HPSSC prep. Got my result instantly after submitting!" },
-  { name: "Priya Thakur", location: "Mandi, HP", rating: 5, text: "The timer and auto-submit is amazing. Feels exactly like the real CBT exam!" },
-  { name: "Aman Verma", location: "Dharamshala, HP", rating: 4, text: "Very smooth. Hindi toggle is a game changer for HP GK questions." },
-  { name: "Sanya Kapoor", location: "Solan, HP", rating: 5, text: "Seeing correct and wrong answers right after submitting helps so much." },
-  { name: "Vikram Rana", location: "Kullu, HP", rating: 5, text: "Score improved from 120 to 165 across 3 mocks. This platform works!" },
-  { name: "Neha Chauhan", location: "Bilaspur, HP", rating: 4, text: "Simple and fast. Just login and take the test. Perfect." },
-];
-
-const WHATSAPP_NUMBER = "917559573410";
-const WHATSAPP_MESSAGE = "Hello, I want to purchase a mock test on HP Exam Achievers. Please share details.";
+function FreeCard({ m }: { m: FreeMock }) {
+  return (
+    <div className="bg-white rounded-3xl border border-[#E8DCC6] p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 flex flex-col">
+      {m.exam_name && (
+        <span className="self-start text-xs font-medium text-[#0F766E] bg-[#D5F2EC] px-2.5 py-0.5 rounded-full mb-2">
+          {m.exam_name}
+        </span>
+      )}
+      <h3 className="font-bold text-[#1F2937] mb-3">{m.title}</h3>
+      <div className="grid grid-cols-3 gap-2 text-center text-xs mb-3">
+        <div className="bg-[#FAF6EE] border border-[#EFE4CF] rounded-xl p-2">
+          <p className="text-[#9A8B72]">Questions</p>
+          <p className="font-bold text-[#1F2937]">{m.question_count}</p>
+        </div>
+        <div className="bg-[#FAF6EE] border border-[#EFE4CF] rounded-xl p-2">
+          <p className="text-[#9A8B72]">Minutes</p>
+          <p className="font-bold text-[#1F2937]">{m.duration_minutes}</p>
+        </div>
+        <div className="bg-[#FAF6EE] border border-[#EFE4CF] rounded-xl p-2">
+          <p className="text-[#9A8B72]">Marks</p>
+          <p className="font-bold text-[#1F2937]">{m.total_marks}</p>
+        </div>
+      </div>
+      <p className="text-xs text-[#9A8B72] mb-4">
+        {m.attempts > 0 ? m.attempts + " people have taken this" : "Be the first to try this"}
+      </p>
+      <div className="mt-auto flex gap-2">
+        <Link href={"/free/" + m.id}
+          className="flex-1 text-center py-2.5 rounded-xl font-semibold text-white bg-[#0F766E] hover:bg-[#0B5E58] transition">
+          Start free test
+        </Link>
+        <Link href={"/free/leaderboard/" + m.id}
+          className="px-3 py-2.5 rounded-xl text-sm font-semibold border border-[#0F766E] text-[#0F766E] hover:bg-teal-50 transition">
+          Leaderboard
+        </Link>
+      </div>
+    </div>
+  );
+}
 
 export default function Home() {
-  const statsRef = useRef<HTMLDivElement>(null);
-  const aboutRef = useRef<HTMLDivElement>(null);
-  const featuresRef = useRef<HTMLDivElement>(null);
-  const [statsVisible, setStatsVisible] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-
-  const students = useCountUp(12847, 2500, statsVisible);
-  const tests = useCountUp(3200, 2500, statsVisible);
-  const mocks = useCountUp(480, 2500, statsVisible);
+  const [freeMocks, setFreeMocks] = useState<FreeMock[]>([]);
+  const [freeLoading, setFreeLoading] = useState(true);
+  const [stats, setStats] = useState<Stats | null>(null);
 
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) setStatsVisible(true); },
-      { threshold: 0.2 }
-    );
-    if (statsRef.current) observer.observe(statsRef.current);
-    return () => observer.disconnect();
+    fetch("/api/free/mocks")
+      .then((r) => r.json())
+      .then((d) => setFreeMocks(d.mocks || []))
+      .catch(() => {})
+      .finally(() => setFreeLoading(false));
+
+    fetch("/api/public-stats")
+      .then((r) => r.json())
+      .then((d) => setStats(d))
+      .catch(() => {});
   }, []);
 
-  function openWhatsApp() {
-    window.open("https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(WHATSAPP_MESSAGE), "_blank");
-  }
-
-  function scrollTo(ref: React.RefObject<HTMLElement | null>) {
-    ref.current?.scrollIntoView({ behavior: "smooth" });
-    setMenuOpen(false);
-  }
+  // The stats strip only appears when the numbers are worth showing. Change these two numbers if you like.
+  const showStats = !!stats && (stats.students >= 25 || stats.tests >= 50);
 
   return (
-    <div className="bg-white min-h-screen overflow-x-hidden">
+    <div className="bg-[#F6F0E6] min-h-screen overflow-x-hidden text-[#1F2937]">
 
-      {/* NAVBAR */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-white/90 backdrop-blur-xl border-b border-gray-100 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 md:px-6 h-14 md:h-16 flex items-center justify-between">
+      {/* NAV */}
+      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#F6F0E6]/90 backdrop-blur-xl border-b border-[#E8DCC6]">
+        <div className="max-w-6xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2 flex-shrink-0">
-            <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white font-bold text-xs md:text-sm"
-              style={{ background: "linear-gradient(135deg, #1e3a8a, #2563eb)" }}>H</div>
-            <span className="font-bold text-gray-900 text-sm md:text-base">HP <span style={{ color: "#FBBF24" }}>Exam Achievers</span></span>
+            <span className="w-9 h-9 rounded-xl bg-[#0F766E] text-white font-bold flex items-center justify-center">H</span>
+            <span className="font-bold text-sm sm:text-base">
+              HP <span className="text-[#B7791F]">Exam Achievers</span>
+            </span>
           </Link>
 
           <div className="hidden md:flex items-center gap-5">
             <LiveClock />
-            <button onClick={() => scrollTo(featuresRef)} className="text-sm text-gray-500 hover:text-gray-900 transition font-medium">Features</button>
-            <button onClick={() => scrollTo(aboutRef)} className="text-sm text-gray-500 hover:text-gray-900 transition font-medium">About</button>
-            <a href="mailto:rulebreakers299@gmail.com" className="text-sm text-gray-500 hover:text-gray-900 transition font-medium">Contact</a>
-            <Link href="/login?role=student"
-              className="px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-lg"
-              style={{ background: "linear-gradient(135deg, #1e3a8a, #2563eb)" }}>
-              Student Login
+            <a href="#free" className="text-sm text-[#6B5B45] hover:text-[#0F766E] font-medium transition">Free mocks</a>
+            <a href="#features" className="text-sm text-[#6B5B45] hover:text-[#0F766E] font-medium transition">Features</a>
+            <a href="#about" className="text-sm text-[#6B5B45] hover:text-[#0F766E] font-medium transition">About</a>
+            <Link href="/signup"
+              className="px-4 py-2 rounded-xl text-sm font-semibold border border-[#0F766E] text-[#0F766E] hover:bg-teal-50 transition">
+              Create ID
             </Link>
-            <Link href="/login?role=teacher"
-              className="px-4 py-2 rounded-lg text-sm font-semibold border border-gray-200 text-gray-700 hover:border-blue-300 hover:text-blue-700 transition-all duration-300">
-              Teacher Login
+            <Link href="/login?role=student"
+              className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-[#0F766E] hover:bg-[#0B5E58] transition">
+              Login
             </Link>
           </div>
 
           <div className="flex md:hidden items-center gap-2">
             <Link href="/login?role=student"
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white"
-              style={{ background: "linear-gradient(135deg, #1e3a8a, #2563eb)" }}>
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-[#0F766E]">
               Login
             </Link>
-            <button onClick={() => setMenuOpen(!menuOpen)}
-              className="w-8 h-8 flex flex-col items-center justify-center gap-1 rounded-lg border border-gray-200">
-              <span className={"w-4 h-0.5 bg-gray-700 transition-all duration-300 " + (menuOpen ? "rotate-45 translate-y-1.5" : "")}></span>
-              <span className={"w-4 h-0.5 bg-gray-700 transition-all duration-300 " + (menuOpen ? "opacity-0" : "")}></span>
-              <span className={"w-4 h-0.5 bg-gray-700 transition-all duration-300 " + (menuOpen ? "-rotate-45 -translate-y-1.5" : "")}></span>
+            <button onClick={() => setMenuOpen(!menuOpen)} aria-label="Menu"
+              className="w-9 h-9 flex flex-col items-center justify-center gap-1 rounded-xl border border-[#E0D2B8] bg-white/70">
+              <span className={"w-4 h-0.5 bg-[#1F2937] transition-all duration-300 " + (menuOpen ? "rotate-45 translate-y-1.5" : "")}></span>
+              <span className={"w-4 h-0.5 bg-[#1F2937] transition-all duration-300 " + (menuOpen ? "opacity-0" : "")}></span>
+              <span className={"w-4 h-0.5 bg-[#1F2937] transition-all duration-300 " + (menuOpen ? "-rotate-45 -translate-y-1.5" : "")}></span>
             </button>
           </div>
         </div>
 
         {menuOpen && (
-          <div className="md:hidden bg-white border-t border-gray-100 px-4 py-4 space-y-2 shadow-lg">
-            <button onClick={() => scrollTo(featuresRef)} className="block w-full text-left px-3 py-2.5 text-sm text-gray-600 hover:bg-gray-50 rounded-xl font-medium">Features</button>
-            <button onClick={() => scrollTo(aboutRef)} className="block w-full text-left px-3 py-2.5 text-sm text-gray-600 hover:bg-gray-50 rounded-xl font-medium">About</button>
-            <a href="mailto:rulebreakers299@gmail.com" className="block px-3 py-2.5 text-sm text-gray-600 hover:bg-gray-50 rounded-xl font-medium">Contact</a>
-            <div className="pt-2 space-y-2">
-              <Link href="/login?role=student" onClick={() => setMenuOpen(false)}
-                className="block px-4 py-3 rounded-xl text-sm font-bold text-white text-center"
-                style={{ background: "linear-gradient(135deg, #1e3a8a, #2563eb)" }}>
-                Student Login
+          <div className="md:hidden bg-[#F6F0E6] border-t border-[#E8DCC6] px-4 py-4 space-y-1 shadow-lg">
+            {[["#free", "Free mocks"], ["#features", "Features"], ["#about", "About"]].map(([href, label]) => (
+              <a key={href} href={href} onClick={() => setMenuOpen(false)}
+                className="block px-3 py-2.5 text-sm text-[#6B5B45] hover:bg-white rounded-xl font-medium">
+                {label}
+              </a>
+            ))}
+            <div className="pt-2 grid grid-cols-2 gap-2">
+              <Link href="/signup" onClick={() => setMenuOpen(false)}
+                className="text-center px-3 py-3 rounded-xl text-sm font-semibold border border-[#0F766E] text-[#0F766E]">
+                Create ID
               </Link>
               <Link href="/login?role=teacher" onClick={() => setMenuOpen(false)}
-                className="block px-4 py-3 rounded-xl text-sm font-semibold border border-gray-200 text-gray-700 text-center">
-                Teacher Login
+                className="text-center px-3 py-3 rounded-xl text-sm font-semibold border border-[#E0D2B8] text-[#6B5B45] bg-white">
+                Teacher login
               </Link>
             </div>
           </div>
@@ -160,351 +195,313 @@ export default function Home() {
       </nav>
 
       {/* HERO */}
-      <section className="relative min-h-screen flex items-center pt-14 md:pt-16 overflow-hidden"
-        style={{ background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 35%, #1e3a8a 65%, #1d4ed8 100%)" }}>
+      <section className="relative pt-28 pb-14 md:pt-36 md:pb-20 overflow-hidden">
+        <div className="pointer-events-none absolute -top-20 -left-20 w-80 h-80 rounded-full bg-[#14B8A6]/15 blur-3xl"></div>
+        <div className="pointer-events-none absolute bottom-0 right-0 w-96 h-96 rounded-full bg-[#E9D8B8]/80 blur-3xl"></div>
 
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute top-1/4 left-1/4 w-64 md:w-96 h-64 md:h-96 rounded-full opacity-20 blur-3xl"
-            style={{ background: "radial-gradient(circle, #3b82f6, transparent)" }}></div>
-          <div className="absolute bottom-1/4 right-1/4 w-48 md:w-80 h-48 md:h-80 rounded-full opacity-15 blur-3xl"
-            style={{ background: "radial-gradient(circle, #8b5cf6, transparent)" }}></div>
-          <div className="absolute inset-0 opacity-5"
-            style={{ backgroundImage: "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.3) 1px, transparent 0)", backgroundSize: "32px 32px" }}></div>
-        </div>
+        <div className="relative max-w-6xl mx-auto px-4 md:px-6 grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
+          <div className="space-y-6">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#D8CBB0] bg-white/70">
+              <span className="w-1.5 h-1.5 bg-[#0F766E] rounded-full animate-pulse"></span>
+              <span className="text-xs font-medium text-[#6B5B45]">Mock tests for Himachal Pradesh exams</span>
+            </div>
 
-        <div className="relative max-w-7xl mx-auto px-4 md:px-6 py-12 md:py-20 w-full">
-          <div className="grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] tracking-tight">
+              Practise like it is
+              <span className="block text-[#0F766E]">the real exam.</span>
+            </h1>
 
-            {/* Left side */}
-            <div className="space-y-6 md:space-y-8">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/20 bg-white/5 backdrop-blur-sm">
-                <div className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></div>
-                <span className="text-white/70 text-xs font-medium">Himachal Pradesh No.1 Mock Platform</span>
+            <p className="text-base md:text-lg text-[#6B5B45] leading-relaxed max-w-lg">
+              Timed mock tests for HPSSC, HPRCA, JOA IT, Patwari and more. Computer and tablet exam layouts,
+              instant results, Hindi support and a leaderboard. Start free, no login needed.
+            </p>
+
+            <div className="flex flex-col sm:flex-row gap-3">
+              <a href="#free"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-white bg-[#0F766E] hover:bg-[#0B5E58] hover:shadow-lg transition">
+                Try a free mock <span aria-hidden="true">&rarr;</span>
+              </a>
+              <Link href="/signup"
+                className="inline-flex items-center justify-center px-6 py-3.5 rounded-xl font-semibold border border-[#0F766E] text-[#0F766E] hover:bg-teal-50 transition">
+                Create student ID
+              </Link>
+            </div>
+
+            <div className="flex flex-wrap gap-x-8 gap-y-3 pt-1">
+              {[["Rs 9", "Full mocks from"], ["Hindi + English", "Bilingual"], ["Instant", "Results and rank"]].map(([v, l]) => (
+                <div key={l}>
+                  <p className="font-bold text-lg">{v}</p>
+                  <p className="text-xs text-[#9A8B72]">{l}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Portal card */}
+          <div className="w-full max-w-md mx-auto lg:ml-auto">
+            <div className="bg-white/90 backdrop-blur rounded-3xl border border-[#E8DCC6] shadow-[0_24px_60px_-24px_rgba(15,118,110,0.35)] p-6">
+              <div className="flex items-center justify-between mb-5">
+                <div>
+                  <p className="font-bold">HP Exam Achievers</p>
+                  <p className="text-xs text-[#9A8B72] mt-0.5">Choose where to go</p>
+                </div>
+                <span className="flex items-center gap-1.5 bg-[#D5F2EC] text-[#0F766E] text-xs font-medium px-2.5 py-1 rounded-full">
+                  <span className="w-1.5 h-1.5 bg-[#0F766E] rounded-full animate-pulse"></span>
+                  Open
+                </span>
               </div>
 
-              <div className="space-y-3 md:space-y-4">
-                <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-white leading-tight tracking-tight">
-                  Crack Your
-                  <span className="block"
-                    style={{ background: "linear-gradient(135deg, #fbbf24, #f97316, #ec4899)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>
-                    Dream Government
+              <div className="space-y-3">
+                <a href="#free"
+                  className="group flex items-center gap-3 p-3.5 rounded-2xl bg-[#0F766E] text-white hover:bg-[#0B5E58] transition">
+                  <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-xl flex-shrink-0">🎁</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-semibold text-sm">Free mock tests</span>
+                    <span className="block text-xs text-teal-50/80">No login. Start in 30 seconds.</span>
                   </span>
-                  Exam
-                </h1>
-                <p className="text-base md:text-lg text-white/60 leading-relaxed max-w-lg">
-                  Most affordable mock test platform for HP government exams. Timed tests, instant results, Hindi support, live leaderboards.
-                </p>
-              </div>
+                  <span className="group-hover:translate-x-1 transition-transform">&rarr;</span>
+                </a>
 
-              <div className="flex flex-col sm:flex-row gap-3">
                 <Link href="/login?role=student"
-                  className="group inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold text-gray-900 transition-all duration-300 hover:scale-105 hover:shadow-2xl text-sm md:text-base"
-                  style={{ background: "linear-gradient(135deg, #fbbf24, #f59e0b)" }}>
-                  Take Mock Test
-                  <span className="group-hover:translate-x-1 transition-transform duration-300">→</span>
+                  className="group flex items-center gap-3 p-3.5 rounded-2xl border border-[#E8DCC6] bg-[#FBF7EE] hover:border-[#0F766E] transition">
+                  <span className="w-10 h-10 rounded-xl bg-[#F3E7CE] flex items-center justify-center text-xl flex-shrink-0">🎓</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-semibold text-sm">Student login</span>
+                    <span className="block text-xs text-[#9A8B72]">Your assigned mocks and results</span>
+                  </span>
+                  <span className="text-[#0F766E] group-hover:translate-x-1 transition-transform">&rarr;</span>
                 </Link>
-                <button onClick={openWhatsApp}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-white border border-white/20 bg-white/10 backdrop-blur-sm hover:bg-white/20 transition-all duration-300 text-sm md:text-base">
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white flex-shrink-0">
-                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
-                  </svg>
-                  WhatsApp Us
-                </button>
+
+                <Link href="/login?role=teacher"
+                  className="group flex items-center gap-3 p-3.5 rounded-2xl border border-[#E8DCC6] bg-[#FBF7EE] hover:border-[#0F766E] transition">
+                  <span className="w-10 h-10 rounded-xl bg-[#D5F2EC] flex items-center justify-center text-xl flex-shrink-0">📚</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-semibold text-sm">Teacher login</span>
+                    <span className="block text-xs text-[#9A8B72]">Manage mocks and students</span>
+                  </span>
+                  <span className="text-[#0F766E] group-hover:translate-x-1 transition-transform">&rarr;</span>
+                </Link>
               </div>
 
-              <div className="flex flex-wrap gap-4 md:gap-6">
-                {[["Rs 9", "Starting price"], ["Hindi + Eng", "Bilingual"], ["Instant", "Results"]].map(([val, label]) => (
-                  <div key={label}>
-                    <p className="font-bold text-white text-base md:text-lg">{val}</p>
-                    <p className="text-white/40 text-xs">{label}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Login Dashboard Card - visible on ALL screens */}
-            <div className="relative w-full max-w-sm mx-auto lg:mx-0 lg:ml-auto">
-              <div className="absolute inset-0 rounded-3xl opacity-40 blur-2xl"
-                style={{ background: "linear-gradient(135deg, #2563eb, #7c3aed)" }}></div>
-              <div className="relative w-full"
-                style={{ background: "rgba(255,255,255,0.07)", backdropFilter: "blur(24px)", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "24px", padding: "24px", boxShadow: "0 32px 64px rgba(0,0,0,0.4)" }}>
-
-                <div className="flex items-center justify-between mb-5">
-                  <div>
-                    <p className="font-bold text-white text-base">HP Exam Achievers</p>
-                    <p className="text-white/50 text-xs mt-0.5">Choose your portal</p>
-                  </div>
-                  <div className="flex items-center gap-1.5 bg-green-500/20 border border-green-500/30 px-2.5 py-1 rounded-full">
-                    <div className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></div>
-                    <span className="text-green-300 text-xs font-medium">Online</span>
-                  </div>
-                </div>
-
-                <div className="space-y-3 mb-5">
-                  <Link href="/login?role=student"
-                    className="group flex items-center gap-3 p-3.5 rounded-2xl border border-white/10 hover:border-yellow-400/50 transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]"
-                    style={{ background: "rgba(251,191,36,0.1)" }}>
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
-                      style={{ background: "rgba(251,191,36,0.2)", border: "1px solid rgba(251,191,36,0.3)" }}>🎓</div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-bold text-white text-sm">Student Portal</p>
-                      <p className="text-white/50 text-xs">Take mock tests</p>
-                    </div>
-                    <span className="text-yellow-400/60 group-hover:text-yellow-400 group-hover:translate-x-1 transition-all duration-300">→</span>
-                  </Link>
-
-                  <Link href="/login?role=teacher"
-                    className="group flex items-center gap-3 p-3.5 rounded-2xl border border-white/10 hover:border-blue-400/50 transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]"
-                    style={{ background: "rgba(37,99,235,0.15)" }}>
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
-                      style={{ background: "rgba(37,99,235,0.25)", border: "1px solid rgba(37,99,235,0.4)" }}>📚</div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-bold text-white text-sm">Teacher Portal</p>
-                      <p className="text-white/50 text-xs">Manage mocks and students</p>
-                    </div>
-                    <span className="text-blue-400/60 group-hover:text-blue-400 group-hover:translate-x-1 transition-all duration-300">→</span>
-                  </Link>
-                </div>
-
-                <div className="flex items-center justify-between pt-4 border-t border-white/10">
-                  <div className="flex items-center gap-2">
-                    <span className="text-white/60 text-xs">Starting at Rs 9</span>
-                  </div>
-                  <button onClick={openWhatsApp}
-                    className="flex items-center gap-1.5 text-green-400 hover:text-green-300 transition text-xs font-medium">
-                    <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current">
-                      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
-                    </svg>
-                    WhatsApp Support
-                  </button>
-                </div>
+              <div className="flex items-center justify-between pt-4 mt-4 border-t border-[#F1E8D6] text-xs">
+                <Link href="/signup" className="font-semibold text-[#0F766E] hover:underline">New here? Create ID</Link>
+                <button onClick={openWhatsApp} className="font-semibold text-[#0F766E] hover:underline">WhatsApp us</button>
               </div>
             </div>
           </div>
         </div>
-
-        <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent"></div>
       </section>
 
-      {/* STATS */}
-      <section ref={statsRef} className="py-12 md:py-16 bg-gray-950">
-        <div className="max-w-5xl mx-auto px-4 md:px-6">
-          <div className="grid grid-cols-3 gap-4 md:gap-8 text-center">
-            {[
-              { value: students, label: "Students", color: "#FBBF24" },
-              { value: tests, label: "Tests Done", color: "#60a5fa" },
-              { value: mocks, label: "Mocks", color: "#a78bfa" },
-            ].map((s, i) => (
-              <div key={i}>
-                <p className="font-bold text-2xl sm:text-3xl md:text-5xl mb-1" style={{ color: s.color }}>
-                  {s.value.toLocaleString()}+
-                </p>
-                <p className="text-gray-400 text-xs md:text-sm">{s.label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* FEATURES */}
-      <section ref={featuresRef} className="py-16 md:py-24 bg-white">
+      {/* FREE MOCKS */}
+      <section id="free" className="scroll-mt-20 py-14 md:py-20">
         <div className="max-w-6xl mx-auto px-4 md:px-6">
-          <div className="text-center mb-10 md:mb-16">
-            <span className="inline-block text-xs font-semibold tracking-widest uppercase text-blue-600 bg-blue-50 px-4 py-1.5 rounded-full mb-4">
-              Platform Features
+          <div className="text-center mb-10">
+            <span className="inline-block text-xs font-semibold tracking-wide uppercase text-[#0F766E] bg-[#D5F2EC] px-3 py-1 rounded-full mb-3">
+              Free to try
             </span>
-            <h2 className="text-2xl md:text-4xl font-bold text-gray-900 mb-3">
-              Everything you need to succeed
-            </h2>
-            <p className="text-gray-500 text-sm md:text-base max-w-xl mx-auto">
-              Built for HP government exam aspirants. Every feature designed to maximize your preparation.
+            <h2 className="text-2xl md:text-4xl font-bold">Take a free mock now</h2>
+            <p className="text-[#6B5B45] mt-2 max-w-xl mx-auto text-sm md:text-base">
+              No login. Enter your name and district, take the test, see your score and rank, then share it with friends.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-            {features.map((f, i) => (
-              <div key={i}
-                className="group p-5 md:p-6 rounded-2xl border border-gray-100 bg-white hover:border-blue-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
-                <div className={"w-11 h-11 rounded-xl flex items-center justify-center text-xl mb-4 bg-gradient-to-br " + f.gradient}>
-                  {f.icon}
-                </div>
-                <h3 className="font-bold text-gray-900 mb-2 text-sm md:text-base">{f.title}</h3>
-                <p className="text-gray-500 text-xs md:text-sm leading-relaxed">{f.desc}</p>
+          {freeLoading ? (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-56 rounded-3xl bg-white/60 border border-[#E8DCC6] animate-pulse"></div>
+              ))}
+            </div>
+          ) : freeMocks.length === 0 ? (
+            <div className="text-center py-12 bg-white/70 border border-dashed border-[#E0D2B8] rounded-3xl">
+              <p className="text-[#6B5B45] mb-1">New free mocks are coming soon.</p>
+              <p className="text-sm text-[#9A8B72] mb-5">Message us and we will tell you when the next one opens.</p>
+              <button onClick={openWhatsApp}
+                className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#0F766E] hover:bg-[#0B5E58] transition">
+                WhatsApp us
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {freeMocks.slice(0, 3).map((m) => <FreeCard key={m.id} m={m} />)}
+              </div>
+              <div className="text-center mt-7">
+                <Link href="/free" className="text-sm font-semibold text-[#0F766E] hover:underline">
+                  See all free mocks &rarr;
+                </Link>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* STATS (real numbers only, shown when worth showing) */}
+      {showStats && stats && (
+        <section className="py-10 bg-[#0F766E] text-white">
+          <div className="max-w-4xl mx-auto px-4 grid grid-cols-3 gap-4 text-center">
+            {[
+              [stats.students, "Students"],
+              [stats.tests, "Tests taken"],
+              [stats.mocks, "Mocks"],
+            ].map(([v, l]) => (
+              <div key={String(l)}>
+                <p className="text-2xl sm:text-4xl font-bold">{Number(v).toLocaleString("en-IN")}</p>
+                <p className="text-xs sm:text-sm text-teal-50/80 mt-1">{l}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* FEATURES */}
+      <section id="features" className="scroll-mt-20 py-14 md:py-20">
+        <div className="max-w-6xl mx-auto px-4 md:px-6">
+          <div className="text-center mb-10">
+            <span className="inline-block text-xs font-semibold tracking-wide uppercase text-[#B7791F] bg-[#F8EBCB] px-3 py-1 rounded-full mb-3">
+              Why practise here
+            </span>
+            <h2 className="text-2xl md:text-4xl font-bold">Built around the real exam</h2>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {FEATURES.map((f) => (
+              <div key={f.title}
+                className="bg-white rounded-3xl border border-[#E8DCC6] p-5 hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
+                <div className="w-11 h-11 rounded-2xl bg-[#D5F2EC] flex items-center justify-center text-xl mb-4">{f.icon}</div>
+                <h3 className="font-bold mb-1.5">{f.title}</h3>
+                <p className="text-sm text-[#6B5B45] leading-relaxed">{f.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
+
+      {/* HOW IT WORKS */}
+      <section className="py-14 md:py-20 bg-white/60 border-y border-[#E8DCC6]">
+        <div className="max-w-5xl mx-auto px-4 md:px-6">
+          <h2 className="text-2xl md:text-4xl font-bold text-center mb-10">How it works</h2>
+          <div className="grid md:grid-cols-3 gap-4">
+            {STEPS.map((s) => (
+              <div key={s.n} className="bg-[#FBF7EE] rounded-3xl border border-[#E8DCC6] p-6">
+                <span className="w-9 h-9 rounded-full bg-[#0F766E] text-white font-bold flex items-center justify-center mb-4">{s.n}</span>
+                <h3 className="font-bold mb-1">{s.title}</h3>
+                <p className="text-sm text-[#6B5B45] leading-relaxed">{s.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* REVIEWS (hidden until you add real ones) */}
+      {REVIEWS.length > 0 && (
+        <section className="py-14 md:py-20">
+          <div className="max-w-6xl mx-auto px-4 md:px-6">
+            <h2 className="text-2xl md:text-4xl font-bold text-center mb-10">What students say</h2>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {REVIEWS.map((r, i) => (
+                <div key={i} className="bg-white rounded-3xl border border-[#E8DCC6] p-5">
+                  <p className="text-[#B7791F] mb-3">{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</p>
+                  <p className="text-sm text-[#6B5B45] leading-relaxed mb-4">{r.text}</p>
+                  <p className="font-semibold text-sm">{r.name}</p>
+                  <p className="text-xs text-[#9A8B72]">{r.place}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* WHATSAPP CTA */}
-      <section className="py-14 md:py-20 relative overflow-hidden"
-        style={{ background: "linear-gradient(135deg, #065f46, #047857, #059669)" }}>
-        <div className="absolute inset-0 opacity-10"
-          style={{ backgroundImage: "radial-gradient(circle at 1px 1px, white 1px, transparent 0)", backgroundSize: "28px 28px" }}></div>
-        <div className="relative max-w-3xl mx-auto px-4 text-center">
-          <h2 className="text-2xl md:text-4xl font-bold text-white mb-3 md:mb-4">
-            Start practicing for just Rs 9
-          </h2>
-          <p className="text-green-100/80 mb-7 text-sm md:text-lg">
-            Message us on WhatsApp. Get your mock link and password within minutes.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <button onClick={openWhatsApp}
-              className="inline-flex items-center justify-center gap-3 bg-white text-green-700 font-bold px-6 py-4 rounded-2xl hover:bg-green-50 transition-all duration-300 hover:scale-105 shadow-xl text-sm md:text-base">
-              <svg viewBox="0 0 24 24" className="w-5 h-5 fill-green-600 flex-shrink-0">
-                <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
-              </svg>
-              Message on WhatsApp
-            </button>
-            <Link href="/login?role=student"
-              className="inline-flex items-center justify-center border-2 border-white/40 text-white font-semibold px-6 py-4 rounded-2xl hover:bg-white/10 transition-all duration-300 text-sm md:text-base">
-              Already have access? Login
-            </Link>
-          </div>
-          <p className="text-green-200/60 text-xs md:text-sm mt-5">+91 75595 73410</p>
-        </div>
-      </section>
-
-      {/* REVIEWS */}
-      <section className="py-16 md:py-24 bg-gray-50">
-        <div className="max-w-6xl mx-auto px-4 md:px-6">
-          <div className="text-center mb-10 md:mb-16">
-            <span className="inline-block text-xs font-semibold tracking-widest uppercase text-purple-600 bg-purple-50 px-4 py-1.5 rounded-full mb-4">
-              Student Reviews
-            </span>
-            <h2 className="text-2xl md:text-4xl font-bold text-gray-900 mb-3">
-              Trusted by HP students
-            </h2>
-            <p className="text-gray-500 text-sm">Real feedback from students who prepared with us.</p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-            {reviews.map((r, i) => (
-              <div key={i}
-                className="bg-white p-5 md:p-6 rounded-2xl border border-gray-100 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
-                <div className="flex items-center gap-0.5 mb-3">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <svg key={star} viewBox="0 0 20 20" className={"w-3.5 h-3.5 " + (star <= r.rating ? "fill-yellow-400" : "fill-gray-200")}>
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
-                    </svg>
-                  ))}
-                </div>
-                <p className="text-gray-600 text-sm leading-relaxed mb-4">{r.text}</p>
-                <div className="flex items-center gap-3 pt-3 border-t border-gray-50">
-                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs flex-shrink-0"
-                    style={{ background: "linear-gradient(135deg, #1e3a8a, #2563eb)" }}>
-                    {r.name.charAt(0)}
-                  </div>
-                  <div>
-                    <p className="font-semibold text-gray-900 text-sm">{r.name}</p>
-                    <p className="text-gray-400 text-xs">{r.location}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
+      <section className="py-14 md:py-20">
+        <div className="max-w-3xl mx-auto px-4">
+          <div className="rounded-3xl bg-[#0F766E] text-white text-center p-8 md:p-12 relative overflow-hidden">
+            <div className="pointer-events-none absolute -top-10 -right-10 w-40 h-40 rounded-full bg-white/10"></div>
+            <h2 className="text-2xl md:text-3xl font-bold mb-2 relative">Full mocks start at Rs 9</h2>
+            <p className="text-teal-50/90 mb-6 text-sm md:text-base relative">
+              Message us on WhatsApp. We will set up your access and share your mock link and password.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center relative">
+              <button onClick={openWhatsApp}
+                className="px-6 py-3.5 rounded-xl font-semibold bg-white text-[#0F766E] hover:bg-[#F0FBF8] transition">
+                Message on WhatsApp
+              </button>
+              <Link href="/login?role=student"
+                className="px-6 py-3.5 rounded-xl font-semibold border border-white/50 hover:bg-white/10 transition">
+                Already have access? Login
+              </Link>
+            </div>
+            <p className="text-xs text-teal-50/70 mt-4 relative">+91 75595 73410</p>
           </div>
         </div>
       </section>
 
       {/* ABOUT */}
-      <section ref={aboutRef} className="py-16 md:py-24"
-        style={{ background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #1e3a8a 100%)" }}>
+      <section id="about" className="scroll-mt-20 pb-14 md:pb-20">
         <div className="max-w-5xl mx-auto px-4 md:px-6">
-          <div className="text-center mb-10 md:mb-14">
-            <span className="inline-block text-xs font-semibold tracking-widest uppercase text-blue-300 bg-blue-900/40 px-4 py-1.5 rounded-full mb-4">
-              About Us
-            </span>
-            <h2 className="text-2xl md:text-4xl font-bold text-white mb-3">
-              Built for HP students
-            </h2>
-            <p className="text-white/50 max-w-xl mx-auto text-sm md:text-base">
-              We understand the pressure of government exam preparation. That is why we built the most affordable mock test platform in HP.
+          <div className="text-center mb-8">
+            <h2 className="text-2xl md:text-4xl font-bold">About us</h2>
+            <p className="text-[#6B5B45] mt-2 max-w-xl mx-auto text-sm md:text-base">
+              We build mock tests for Himachal Pradesh exam aspirants, at a price every student can afford.
             </p>
           </div>
-
-          <div className="grid md:grid-cols-2 gap-4 md:gap-6">
-            <div className="p-5 md:p-6 rounded-2xl border border-white/10 bg-white/5 backdrop-blur-sm">
-              <div className="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center text-xl mb-4">🎯</div>
-              <h3 className="font-bold text-white text-base md:text-lg mb-3">Our Mission</h3>
-              <p className="text-white/60 leading-relaxed text-sm">
-                Make quality mock test preparation accessible to every student in HP at the most affordable price. We support HPSSC, HPRCA, JOA IT, Patwari, JEE, NEET, and Banking exam aspirants.
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="bg-white rounded-3xl border border-[#E8DCC6] p-6">
+              <h3 className="font-bold mb-2">Our mission</h3>
+              <p className="text-sm text-[#6B5B45] leading-relaxed">
+                Make quality mock test practice reachable for every student in Himachal Pradesh. We support HPSSC, HPRCA,
+                JOA IT, Patwari, JEE, NEET and Banking aspirants.
               </p>
-              <div className="mt-4 pt-4 border-t border-white/10">
-                <p className="text-white/40 text-xs">Supporting HP students since 2024</p>
-              </div>
             </div>
-
-            <div className="p-5 md:p-6 rounded-2xl border border-white/10 bg-white/5 backdrop-blur-sm">
-              <div className="w-10 h-10 rounded-xl bg-green-500/20 flex items-center justify-center text-xl mb-4">📬</div>
-              <h3 className="font-bold text-white text-base md:text-lg mb-3">Get in Touch</h3>
-              <p className="text-white/60 text-sm mb-4">For mock purchases, queries, or support:</p>
-              <div className="space-y-2">
-                <a href="mailto:rulebreakers299@gmail.com"
-                  className="flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition group">
-                  <div className="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center text-sm flex-shrink-0">✉️</div>
-                  <div className="min-w-0">
-                    <p className="text-white/40 text-xs">Email</p>
-                    <p className="text-white text-xs md:text-sm font-medium group-hover:text-blue-300 transition truncate">rulebreakers299@gmail.com</p>
-                  </div>
-                </a>
-                <button onClick={openWhatsApp}
-                  className="w-full flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition group text-left">
-                  <div className="w-8 h-8 rounded-lg bg-green-500/20 flex items-center justify-center text-sm flex-shrink-0">💬</div>
-                  <div>
-                    <p className="text-white/40 text-xs">WhatsApp</p>
-                    <p className="text-white text-xs md:text-sm font-medium group-hover:text-green-300 transition">+91 75595 73410</p>
-                  </div>
-                </button>
-              </div>
+            <div className="bg-white rounded-3xl border border-[#E8DCC6] p-6">
+              <h3 className="font-bold mb-2">Get in touch</h3>
+              <p className="text-sm text-[#6B5B45] mb-3">For purchases, questions or support:</p>
+              <a href={"mailto:" + CONTACT_EMAIL} className="block text-sm font-medium text-[#0F766E] hover:underline break-all">
+                {CONTACT_EMAIL}
+              </a>
+              <button onClick={openWhatsApp} className="block mt-1 text-sm font-medium text-[#0F766E] hover:underline">
+                WhatsApp: +91 75595 73410
+              </button>
             </div>
           </div>
         </div>
       </section>
 
       {/* FOOTER */}
-      <footer className="bg-gray-950 text-white py-10 md:py-14">
+      <footer className="bg-[#12312E] text-white py-10">
         <div className="max-w-6xl mx-auto px-4 md:px-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8 mb-8 md:mb-10">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8">
             <div className="col-span-2 md:col-span-1">
               <div className="flex items-center gap-2 mb-3">
-                <div className="w-7 h-7 rounded-lg flex items-center justify-center text-white font-bold text-xs"
-                  style={{ background: "linear-gradient(135deg, #1e3a8a, #2563eb)" }}>H</div>
-                <span className="font-bold text-white text-sm">HP <span style={{ color: "#FBBF24" }}>Exam Achievers</span></span>
+                <span className="w-8 h-8 rounded-xl bg-[#0F766E] font-bold flex items-center justify-center text-sm">H</span>
+                <span className="font-bold text-sm">HP <span className="text-[#FBBF24]">Exam Achievers</span></span>
               </div>
-              <p className="text-gray-500 text-xs leading-relaxed">
-                HP most affordable mock test platform for government exam preparation.
-              </p>
+              <p className="text-xs text-teal-50/60 leading-relaxed">Mock tests for Himachal Pradesh exams.</p>
             </div>
-
             <div>
-              <p className="font-semibold text-white mb-3 text-sm">Platform</p>
-              <div className="space-y-2">
-                <Link href="/login?role=student" className="block text-gray-500 hover:text-white transition text-xs">Student Login</Link>
-                <Link href="/login?role=teacher" className="block text-gray-500 hover:text-white transition text-xs">Teacher Login</Link>
-                <button onClick={() => scrollTo(featuresRef)} className="block text-gray-500 hover:text-white transition text-xs text-left">Features</button>
+              <p className="font-semibold text-sm mb-3">Practise</p>
+              <div className="space-y-2 text-xs text-teal-50/70">
+                <Link href="/free" className="block hover:text-white">Free mocks</Link>
+                <Link href="/signup" className="block hover:text-white">Create ID</Link>
+                <Link href="/login?role=student" className="block hover:text-white">Student login</Link>
               </div>
             </div>
-
             <div>
-              <p className="font-semibold text-white mb-3 text-sm">Company</p>
-              <div className="space-y-2">
-                <button onClick={() => scrollTo(aboutRef)} className="block text-gray-500 hover:text-white transition text-xs text-left">About Us</button>
-                <a href="mailto:rulebreakers299@gmail.com" className="block text-gray-500 hover:text-white transition text-xs">Contact</a>
+              <p className="font-semibold text-sm mb-3">Teachers</p>
+              <div className="space-y-2 text-xs text-teal-50/70">
+                <Link href="/login?role=teacher" className="block hover:text-white">Teacher login</Link>
+                <a href="#features" className="block hover:text-white">Features</a>
               </div>
             </div>
-
             <div>
-              <p className="font-semibold text-white mb-3 text-sm">Contact</p>
-              <div className="space-y-2">
-                <a href="mailto:rulebreakers299@gmail.com" className="block text-gray-500 hover:text-white transition text-xs break-all">rulebreakers299@gmail.com</a>
-                <button onClick={openWhatsApp} className="block text-gray-500 hover:text-white transition text-xs text-left">WhatsApp: +91 75595 73410</button>
+              <p className="font-semibold text-sm mb-3">Contact</p>
+              <div className="space-y-2 text-xs text-teal-50/70">
+                <a href={"mailto:" + CONTACT_EMAIL} className="block hover:text-white break-all">{CONTACT_EMAIL}</a>
+                <button onClick={openWhatsApp} className="block hover:text-white text-left">+91 75595 73410</button>
               </div>
             </div>
           </div>
-
-          <div className="border-t border-gray-800 pt-6 flex flex-col sm:flex-row justify-between items-center gap-3">
-            <p className="text-gray-600 text-xs">(c) {new Date().getFullYear()} HP Exam Achievers. All rights reserved.</p>
-            <p className="text-gray-700 text-xs">Made with care for HP students</p>
+          <div className="border-t border-white/10 pt-5 flex flex-col sm:flex-row justify-between gap-2">
+            <p className="text-xs text-teal-50/50">(c) {new Date().getFullYear()} HP Exam Achievers. All rights reserved.</p>
+            <p className="text-xs text-teal-50/40">Made for HP students</p>
           </div>
         </div>
       </footer>
