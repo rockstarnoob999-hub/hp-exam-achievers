@@ -33,54 +33,59 @@ export async function POST(
 
   const { auto } = await req.json().catch(() => ({ auto: false }));
 
-  const { data: mock } = await supabaseAdmin
-    .from("mocks")
-    .select("*")
-    .eq("id", attempt.mock_id)
-    .single();
+  // Read everything at the same time
+  const [mockRes, questionRes, answerRes] = await Promise.all([
+    supabaseAdmin.from("mocks").select("negative_marking").eq("id", attempt.mock_id).single(),
+    supabaseAdmin.from("questions").select("id, correct_option, marks").eq("mock_id", attempt.mock_id),
+    supabaseAdmin.from("answers").select("id, question_id, selected_option").eq("attempt_id", id),
+  ]);
 
-  const { data: questions } = await supabaseAdmin
-    .from("questions")
-    .select("*")
-    .eq("mock_id", attempt.mock_id);
+  // Never score a test from a half-loaded paper
+  if (questionRes.error || answerRes.error) {
+    return NextResponse.json({ error: "Could not submit. Please try again." }, { status: 500 });
+  }
 
-  const { data: answers } = await supabaseAdmin
-    .from("answers")
-    .select("*")
-    .eq("attempt_id", id);
-
+  const negative = Number(mockRes.data?.negative_marking || 0);
   const answerMap = new Map(
-    (answers || []).map((a: any) => [a.question_id, a])
+    (answerRes.data || []).map((a: any) => [a.question_id, a])
   );
 
   let score = 0;
-  let correct = 0;
-  let wrong = 0;
   let skipped = 0;
+  const correctIds: string[] = [];
+  const wrongIds: string[] = [];
 
-  for (const q of questions || []) {
-    const ans = answerMap.get(q.id);
+  for (const q of questionRes.data || []) {
+    const ans: any = answerMap.get(q.id);
 
     if (!ans || !ans.selected_option) {
       skipped++;
       continue;
     }
 
-    const isCorrect = ans.selected_option === q.correct_option;
-
-    await supabaseAdmin
-      .from("answers")
-      .update({ is_correct: isCorrect })
-      .eq("id", ans.id);
-
-    if (isCorrect) {
-      correct++;
+    if (ans.selected_option === q.correct_option) {
+      correctIds.push(ans.id);
       score += Number(q.marks);
     } else {
-      wrong++;
-      score -= Number(mock?.negative_marking || 0);
+      wrongIds.push(ans.id);
+      score -= negative;
     }
   }
+
+  // Mark right and wrong answers in groups, not one question at a time
+  const mark = (ids: string[], isCorrect: boolean) => {
+    const groups = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      groups.push(
+        supabaseAdmin.from("answers").update({ is_correct: isCorrect }).in("id", ids.slice(i, i + 100))
+      );
+    }
+    return groups;
+  };
+  await Promise.all([...mark(correctIds, true), ...mark(wrongIds, false)]);
+
+  const correct = correctIds.length;
+  const wrong = wrongIds.length;
 
   const { data: updated, error } = await supabaseAdmin
     .from("attempts")

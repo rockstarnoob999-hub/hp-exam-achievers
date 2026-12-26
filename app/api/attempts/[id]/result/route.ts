@@ -20,22 +20,15 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 
-  const { data: mock } = await supabaseAdmin
-    .from("mocks")
-    .select("*")
-    .eq("id", attempt.mock_id)
-    .single();
-
-  const { data: questions } = await supabaseAdmin
-    .from("questions")
-    .select("*")
-    .eq("mock_id", attempt.mock_id)
-    .order("order_index", { ascending: true });
-
-  const { data: answers } = await supabaseAdmin
-    .from("answers")
-    .select("*")
-    .eq("attempt_id", id)
+  const [{ data: mock }, { data: questions }, { data: answers }] = await Promise.all([
+    supabaseAdmin.from("mocks").select("*").eq("id", attempt.mock_id).single(),
+    supabaseAdmin
+      .from("questions")
+      .select("*")
+      .eq("mock_id", attempt.mock_id)
+      .order("order_index", { ascending: true }),
+    supabaseAdmin.from("answers").select("*").eq("attempt_id", id),
+  ]);
 
   const answerMap = new Map((answers || []).map((a: any) => [a.question_id, a]));
 

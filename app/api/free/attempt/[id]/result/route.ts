@@ -27,7 +27,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   const score = Number(attempt.score || 0);
 
-  const [higher, lower, total] = await Promise.all([
+  const [higher, lower, total, qRes, aRes] = await Promise.all([
     supabaseAdmin
       .from("free_attempts")
       .select("id", { count: "exact", head: true })
@@ -48,6 +48,15 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       .eq("mock_id", attempt.mock_id)
       .neq("status", "in_progress")
       .eq("hidden_from_leaderboard", false),
+    supabaseAdmin
+      .from("questions")
+      .select(FREE_QUESTION_COLUMNS + ", correct_option, explanation")
+      .eq("mock_id", attempt.mock_id)
+      .order("order_index", { ascending: true }),
+    supabaseAdmin
+      .from("free_answers")
+      .select("question_id, selected_option")
+      .eq("attempt_id", id),
   ]);
 
   // A removed entry still sees where its score would stand.
@@ -59,17 +68,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   let review: any[] = [];
   if (mock.show_correct_answers !== false) {
-    const [qRes, aRes] = await Promise.all([
-      supabaseAdmin
-        .from("questions")
-        .select(FREE_QUESTION_COLUMNS + ", correct_option, explanation")
-        .eq("mock_id", attempt.mock_id)
-        .order("order_index", { ascending: true }),
-      supabaseAdmin
-        .from("free_answers")
-        .select("question_id, selected_option")
-        .eq("attempt_id", id),
-    ]);
     const chosen = new Map<string, string | null>(
       (aRes.data || []).map((a: any) => [a.question_id, a.selected_option] as [string, string | null])
     );
