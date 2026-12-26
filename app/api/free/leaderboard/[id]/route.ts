@@ -33,6 +33,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     .select("name, district, score, started_at, submitted_at")
     .eq("mock_id", id)
     .neq("status", "in_progress")
+    .eq("hidden_from_leaderboard", false)
     .order("score", { ascending: false })
     .limit(500);
 

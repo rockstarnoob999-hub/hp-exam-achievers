@@ -35,6 +35,7 @@ export async function GET(
     .select("student_id, score, submitted_at, students(name)")
     .eq("mock_id", id)
     .eq("status", "submitted")
+    .eq("hidden_from_leaderboard", false)
     .order("score", { ascending: false });
 
   const best = new Map<string, any>();

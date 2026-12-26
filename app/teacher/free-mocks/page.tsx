@@ -75,6 +75,9 @@ export default function TeacherFreeMocksPage() {
                   <p className="text-xs text-[#9A8B72]">
                     {m.question_count} questions, {m.total_marks} marks{m.is_free ? " · Free for everyone" : ""}
                   </p>
+                  <Link href={"/teacher/mocks/" + m.id + "/leaderboard"} className="text-xs font-semibold text-[#0F766E] underline">
+                    Manage leaderboard
+                  </Link>
                 </div>
                 <button onClick={() => toggle(m)} disabled={busy !== null}
                   className={"flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition disabled:opacity-50 " +

@@ -57,7 +57,8 @@ export async function GET(
       .from("attempts")
       .select("student_id, score")
       .eq("mock_id", attempt.mock_id)
-      .eq("status", "submitted");
+      .eq("status", "submitted")
+      .eq("hidden_from_leaderboard", false);
 
     const best = new Map<string, number>();
     (allAttempts || []).forEach((a: any) => {

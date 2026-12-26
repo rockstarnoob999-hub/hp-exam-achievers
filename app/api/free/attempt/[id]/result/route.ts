@@ -33,21 +33,25 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       .select("id", { count: "exact", head: true })
       .eq("mock_id", attempt.mock_id)
       .neq("status", "in_progress")
-      .gt("score", score),
+      .gt("score", score)
+      .eq("hidden_from_leaderboard", false),
     supabaseAdmin
       .from("free_attempts")
       .select("id", { count: "exact", head: true })
       .eq("mock_id", attempt.mock_id)
       .neq("status", "in_progress")
-      .lt("score", score),
+      .lt("score", score)
+      .eq("hidden_from_leaderboard", false),
     supabaseAdmin
       .from("free_attempts")
       .select("id", { count: "exact", head: true })
       .eq("mock_id", attempt.mock_id)
-      .neq("status", "in_progress"),
+      .neq("status", "in_progress")
+      .eq("hidden_from_leaderboard", false),
   ]);
 
-  const totalAttempts = total.count || 0;
+  // A removed entry still sees where its score would stand.
+  const totalAttempts = (total.count || 0) + (attempt.hidden_from_leaderboard ? 1 : 0);
   const rank = (higher.count || 0) + 1;
   const percentile = totalAttempts > 1
     ? Math.round(((lower.count || 0) / (totalAttempts - 1)) * 100)
