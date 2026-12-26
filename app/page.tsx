@@ -23,21 +23,6 @@ const CONTACT_EMAIL = "rulebreakers299@gmail.com";
 // The Reviews section stays hidden while this list is empty.
 const REVIEWS: { name: string; place: string; rating: number; text: string }[] = [];
 
-const FEATURES = [
-  { icon: "⏱️", title: "Timer with auto-submit", desc: "The test submits itself when time ends, just like the real exam." },
-  { icon: "🖥️", title: "Real exam layouts", desc: "Practise in the computer CBT layout or the HPRCA tablet OMR layout." },
-  { icon: "📊", title: "Instant results", desc: "Score, accuracy, rank and a full answer review the moment you submit." },
-  { icon: "🇮🇳", title: "Hindi and English", desc: "Switch between Hindi and English during the test, where available." },
-  { icon: "🔄", title: "Resume if internet drops", desc: "Close the tab by mistake? Your answers and remaining time are restored." },
-  { icon: "🏆", title: "Leaderboard", desc: "See where you stand among everyone who took the same test." },
-];
-
-const STEPS = [
-  { n: "1", title: "Try a free mock", desc: "No login needed. Enter your name and district and start." },
-  { n: "2", title: "Create your student ID", desc: "Sign up once. We approve your ID and you can log in." },
-  { n: "3", title: "Get full mocks", desc: "Message us on WhatsApp. Full mocks start at Rs 9." },
-];
-
 function openWhatsApp() {
   window.open("https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(WHATSAPP_MESSAGE), "_blank");
 }
@@ -51,13 +36,13 @@ function LiveClock() {
     return () => clearInterval(t);
   }, []);
 
-  if (!now) return <div className="hidden lg:block w-52 h-8" />;
+  if (!now) return <div className="hidden xl:block w-52 h-8" />;
 
   const time = now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
   const date = now.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
   return (
-    <div className="hidden lg:flex items-center gap-2 bg-white/80 border border-[#E8DCC6] rounded-xl px-3 py-1.5">
+    <div className="hidden xl:flex items-center gap-2 px-2">
       <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
       <span className="text-xs font-mono text-[#6B5B45]">
         <b className="text-[#1F2937]">{time}</b>
@@ -68,42 +53,127 @@ function LiveClock() {
   );
 }
 
+const FEATURES = [
+  { title: "Two real exam modes", desc: "Computer CBT with a question palette, or tablet TBT with a tap-and-hold OMR sheet.", span: "md:col-span-2", dark: true },
+  { title: "Instant rank", desc: "Score, accuracy and rank the moment you submit.", span: "", dark: false },
+  { title: "Hindi and English", desc: "Switch language during the test, where available.", span: "", dark: false },
+  { title: "Resume if internet drops", desc: "Your answers and remaining time are restored.", span: "", dark: false },
+  { title: "Timer with auto-submit", desc: "The test submits itself when time ends.", span: "", dark: false },
+  { title: "Full answer review", desc: "See the correct answer and your answer for every question.", span: "md:col-span-2", dark: false },
+  { title: "Leaderboard", desc: "See where you stand among everyone who took the test.", span: "", dark: false },
+];
+
+const STEPS = [
+  { n: "01", title: "Try a free mock", desc: "No login needed. Enter your name and district, choose CBT or tablet, and start." },
+  { n: "02", title: "Create your student ID", desc: "Sign up once. We approve your ID and you can log in." },
+  { n: "03", title: "Get full mocks", desc: "Message us on WhatsApp. Full mocks start at Rs 9." },
+];
+
+// The picture of the exam screen in the top section. It is only an illustration.
+function ExamPreview() {
+  const [mode, setMode] = useState<"cbt" | "tbt">("cbt");
+  const [touched, setTouched] = useState(false);
+
+  useEffect(() => {
+    if (touched || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => setMode((m) => (m === "cbt" ? "tbt" : "cbt")), 4000);
+    return () => clearInterval(t);
+  }, [touched]);
+
+  return (
+    <div className="w-full max-w-md mx-auto lg:ml-auto">
+      <div className="flex justify-center mb-4">
+        <div className="inline-flex p-1 rounded-full bg-white border border-[#E8DCC6] shadow-sm">
+          {(["cbt", "tbt"] as const).map((m) => (
+            <button key={m} onClick={() => { setMode(m); setTouched(true); }} aria-pressed={mode === m}
+              className={"px-5 py-1.5 rounded-full text-xs font-bold transition " +
+                (mode === m ? "bg-[#0F766E] text-white" : "text-[#6B5B45]")}>
+              {m === "cbt" ? "Computer" : "Tablet"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-[2rem] bg-[#12312E] p-2.5 shadow-[0_40px_80px_-30px_rgba(15,118,110,0.55)]">
+        <div className="rounded-[1.5rem] bg-white overflow-hidden h-[360px] flex flex-col select-none" aria-hidden="true">
+          <div className="bg-[#0F766E] text-white px-4 py-3 flex items-center justify-between">
+            <span className="text-xs font-semibold">Exam preview</span>
+            <span className="font-mono text-xs font-bold bg-white text-[#0F766E] rounded px-2 py-0.5">00:45:00</span>
+          </div>
+          {mode === "cbt" ? (
+            <div className="flex-1 flex flex-col p-4">
+              <p className="text-[11px] text-[#9A8B72] mb-1">Question 3</p>
+              <p className="text-sm font-semibold mb-3">What is the capital of Himachal Pradesh?</p>
+              <div className="space-y-2 text-xs">
+                {["Mandi", "Shimla", "Solan", "Kullu"].map((o) => (
+                  <div key={o} className={"flex items-center gap-2 rounded-lg border px-3 py-2 " +
+                    (o === "Shimla" ? "border-[#0F766E] bg-teal-50" : "border-gray-200")}>
+                    <span className={"w-3 h-3 rounded-full border-2 " + (o === "Shimla" ? "border-[#0F766E] bg-[#0F766E]" : "border-gray-300")}></span>
+                    {o}
+                  </div>
+                ))}
+              </div>
+              <div className="mt-auto flex gap-1.5">
+                {["bg-green-500", "bg-green-500", "bg-green-500", "bg-purple-600", "bg-red-500", "bg-gray-200", "bg-gray-200"].map((c, i) => (
+                  <span key={i} className={"flex-1 h-6 rounded " + c}></span>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 flex flex-col">
+              <div className="p-4">
+                <p className="text-sm font-semibold">3. What is the capital of Himachal Pradesh?</p>
+                <p className="text-xs text-gray-600 mt-2">(a) Mandi &nbsp; (b) Shimla &nbsp; (c) Solan &nbsp; (d) Kullu</p>
+              </div>
+              <div className="h-4 bg-[#2b59c3] flex items-center justify-center gap-1">
+                {[0, 1, 2].map((i) => <span key={i} className="w-1.5 h-1.5 bg-white rounded-full"></span>)}
+              </div>
+              <div className="flex-1 bg-[#fdf2fa] px-4 py-3">
+                <p className="font-extrabold text-[#c026a3] text-sm mb-2">ANSWERS</p>
+                {[[1, 2], [2, 0], [3, 1], [4, -1], [5, -1]].map(([n, chosen]) => (
+                  <div key={n} className="flex items-center gap-3 py-1">
+                    <span className="w-6 text-xs font-bold text-gray-700">{n}</span>
+                    {["A", "B", "C", "D"].map((l, i) => (
+                      <span key={l} className={"w-6 h-6 rounded-full border-2 text-[10px] font-bold flex items-center justify-center " +
+                        (i === chosen ? "bg-gray-900 border-gray-900 text-white" : "border-[#e879c0] text-[#9d174d] bg-white")}>
+                        {l}
+                      </span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function FreeCard({ m }: { m: FreeMock }) {
   return (
-    <div className="bg-white rounded-3xl border border-[#E8DCC6] p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 flex flex-col">
-      {m.exam_name && (
-        <span className="self-start text-xs font-medium text-[#0F766E] bg-[#D5F2EC] px-2.5 py-0.5 rounded-full mb-2">
-          {m.exam_name}
-        </span>
-      )}
-      <h3 className="font-bold text-[#1F2937] mb-3">{m.title}</h3>
-      <div className="grid grid-cols-3 gap-2 text-center text-xs mb-3">
-        <div className="bg-[#FAF6EE] border border-[#EFE4CF] rounded-xl p-2">
-          <p className="text-[#9A8B72]">Questions</p>
-          <p className="font-bold text-[#1F2937]">{m.question_count}</p>
-        </div>
-        <div className="bg-[#FAF6EE] border border-[#EFE4CF] rounded-xl p-2">
-          <p className="text-[#9A8B72]">Minutes</p>
-          <p className="font-bold text-[#1F2937]">{m.duration_minutes}</p>
-        </div>
-        <div className="bg-[#FAF6EE] border border-[#EFE4CF] rounded-xl p-2">
-          <p className="text-[#9A8B72]">Marks</p>
-          <p className="font-bold text-[#1F2937]">{m.total_marks}</p>
-        </div>
-      </div>
-      <p className="text-xs text-[#9A8B72] mb-4">
+    <div className="rounded-3xl bg-white text-[#1F2937] p-5 flex flex-col hover:-translate-y-1 transition-transform duration-300">
+      <p className="text-xs font-semibold text-[#0F766E] mb-1">{m.exam_name || "Free mock"}</p>
+      <h3 className="font-display text-xl font-bold leading-snug">{m.title}</h3>
+      <p className="text-xs text-[#9A8B72] mt-2">
+        {m.question_count} questions · {m.duration_minutes} min · {m.total_marks} marks
+      </p>
+      <p className="text-xs text-[#9A8B72] mb-5">
         {m.attempts > 0 ? m.attempts + " people have taken this" : "Be the first to try this"}
       </p>
-      <div className="mt-auto flex gap-2">
-        <Link href={"/free/" + m.id}
-          className="flex-1 text-center py-2.5 rounded-xl font-semibold text-white bg-[#0F766E] hover:bg-[#0B5E58] transition">
-          Start free test
+      <div className="mt-auto grid grid-cols-2 gap-2">
+        <Link href={"/free/" + m.id + "?mode=cbt"}
+          className="text-center py-2.5 rounded-xl text-sm font-semibold text-white bg-[#0F766E] hover:bg-[#0B5E58] transition">
+          Start CBT
         </Link>
-        <Link href={"/free/leaderboard/" + m.id}
-          className="px-3 py-2.5 rounded-xl text-sm font-semibold border border-[#0F766E] text-[#0F766E] hover:bg-teal-50 transition">
-          Leaderboard
+        <Link href={"/free/" + m.id + "?mode=tbt"}
+          className="text-center py-2.5 rounded-xl text-sm font-semibold text-white bg-[#12312E] hover:bg-black transition">
+          Start Tablet
         </Link>
       </div>
+      <Link href={"/free/leaderboard/" + m.id} className="text-center mt-3 text-xs font-semibold text-[#0F766E] hover:underline">
+        View leaderboard
+      </Link>
     </div>
   );
 }
@@ -130,223 +200,133 @@ export default function Home() {
   // The stats strip only appears when the numbers are worth showing. Change these two numbers if you like.
   const showStats = !!stats && (stats.students >= 25 || stats.tests >= 50);
 
+  const links = [["#free", "Free mocks"], ["#features", "Features"], ["#about", "About"]];
+
   return (
     <div className="bg-[#F6F0E6] min-h-screen overflow-x-hidden text-[#1F2937]">
 
       {/* NAV */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#F6F0E6]/90 backdrop-blur-xl border-b border-[#E8DCC6]">
-        <div className="max-w-6xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-2 flex-shrink-0">
-            <span className="w-9 h-9 rounded-xl bg-[#0F766E] text-white font-bold flex items-center justify-center">H</span>
-            <span className="font-bold text-sm sm:text-base">
-              HP <span className="text-[#B7791F]">Exam Achievers</span>
-            </span>
-          </Link>
-
-          <div className="hidden md:flex items-center gap-5">
-            <LiveClock />
-            <a href="#free" className="text-sm text-[#6B5B45] hover:text-[#0F766E] font-medium transition">Free mocks</a>
-            <a href="#features" className="text-sm text-[#6B5B45] hover:text-[#0F766E] font-medium transition">Features</a>
-            <a href="#about" className="text-sm text-[#6B5B45] hover:text-[#0F766E] font-medium transition">About</a>
-            <Link href="/signup"
-              className="px-4 py-2 rounded-xl text-sm font-semibold border border-[#0F766E] text-[#0F766E] hover:bg-teal-50 transition">
-              Create ID
+      <nav className="fixed top-3 left-3 right-3 z-50">
+        <div className="max-w-6xl mx-auto rounded-2xl bg-white/80 backdrop-blur-xl border border-[#E8DCC6] shadow-lg shadow-black/5">
+          <div className="h-14 px-3 md:px-4 flex items-center justify-between gap-3">
+            <Link href="/" className="flex items-center gap-2 flex-shrink-0">
+              <span className="w-9 h-9 rounded-xl bg-[#0F766E] text-white font-bold flex items-center justify-center">H</span>
+              <span className="font-bold text-sm sm:text-base">HP <span className="text-[#B7791F]">Exam Achievers</span></span>
             </Link>
-            <Link href="/login?role=student"
-              className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-[#0F766E] hover:bg-[#0B5E58] transition">
-              Login
-            </Link>
-          </div>
 
-          <div className="flex md:hidden items-center gap-2">
-            <Link href="/login?role=student"
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-[#0F766E]">
-              Login
-            </Link>
-            <button onClick={() => setMenuOpen(!menuOpen)} aria-label="Menu"
-              className="w-9 h-9 flex flex-col items-center justify-center gap-1 rounded-xl border border-[#E0D2B8] bg-white/70">
-              <span className={"w-4 h-0.5 bg-[#1F2937] transition-all duration-300 " + (menuOpen ? "rotate-45 translate-y-1.5" : "")}></span>
-              <span className={"w-4 h-0.5 bg-[#1F2937] transition-all duration-300 " + (menuOpen ? "opacity-0" : "")}></span>
-              <span className={"w-4 h-0.5 bg-[#1F2937] transition-all duration-300 " + (menuOpen ? "-rotate-45 -translate-y-1.5" : "")}></span>
-            </button>
-          </div>
-        </div>
-
-        {menuOpen && (
-          <div className="md:hidden bg-[#F6F0E6] border-t border-[#E8DCC6] px-4 py-4 space-y-1 shadow-lg">
-            {[["#free", "Free mocks"], ["#features", "Features"], ["#about", "About"]].map(([href, label]) => (
-              <a key={href} href={href} onClick={() => setMenuOpen(false)}
-                className="block px-3 py-2.5 text-sm text-[#6B5B45] hover:bg-white rounded-xl font-medium">
-                {label}
-              </a>
-            ))}
-            <div className="pt-2 grid grid-cols-2 gap-2">
-              <Link href="/signup" onClick={() => setMenuOpen(false)}
-                className="text-center px-3 py-3 rounded-xl text-sm font-semibold border border-[#0F766E] text-[#0F766E]">
-                Create ID
-              </Link>
-              <Link href="/login?role=teacher" onClick={() => setMenuOpen(false)}
-                className="text-center px-3 py-3 rounded-xl text-sm font-semibold border border-[#E0D2B8] text-[#6B5B45] bg-white">
-                Teacher login
+            <div className="hidden md:flex items-center gap-5">
+              <LiveClock />
+              {links.map(([href, label]) => (
+                <a key={href} href={href} className="text-sm text-[#6B5B45] hover:text-[#0F766E] font-medium transition">{label}</a>
+              ))}
+              <Link href="/signup" className="text-sm font-semibold text-[#0F766E] hover:underline">Create ID</Link>
+              <Link href="/login?role=student" className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-[#12312E] hover:bg-black transition">
+                Login
               </Link>
             </div>
+
+            <div className="flex md:hidden items-center gap-2">
+              <Link href="/login?role=student" className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-[#12312E]">Login</Link>
+              <button onClick={() => setMenuOpen(!menuOpen)} aria-label="Menu" aria-expanded={menuOpen}
+                className="w-9 h-9 rounded-xl border border-[#E0D2B8] text-lg leading-none">
+                {menuOpen ? "✕" : "☰"}
+              </button>
+            </div>
           </div>
-        )}
+
+          {menuOpen && (
+            <div className="md:hidden border-t border-[#E8DCC6] p-3 space-y-1">
+              {links.map(([href, label]) => (
+                <a key={href} href={href} onClick={() => setMenuOpen(false)}
+                  className="block px-3 py-2.5 text-sm text-[#6B5B45] hover:bg-[#FBF7EE] rounded-xl font-medium">{label}</a>
+              ))}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <Link href="/signup" className="text-center py-3 rounded-xl text-sm font-semibold border border-[#0F766E] text-[#0F766E]">Create ID</Link>
+                <Link href="/login?role=teacher" className="text-center py-3 rounded-xl text-sm font-semibold border border-[#E0D2B8] text-[#6B5B45]">Teacher login</Link>
+              </div>
+            </div>
+          )}
+        </div>
       </nav>
 
       {/* HERO */}
-      <section className="relative pt-28 pb-14 md:pt-36 md:pb-20 overflow-hidden">
-        <div className="pointer-events-none absolute -top-20 -left-20 w-80 h-80 rounded-full bg-[#14B8A6]/15 blur-3xl"></div>
-        <div className="pointer-events-none absolute bottom-0 right-0 w-96 h-96 rounded-full bg-[#E9D8B8]/80 blur-3xl"></div>
+      <section className="relative pt-28 pb-16 md:pt-36 md:pb-24">
+        <div className="pointer-events-none absolute inset-0 opacity-60"
+          style={{
+            backgroundImage: "radial-gradient(#D8CBB0 1px, transparent 1px)",
+            backgroundSize: "22px 22px",
+            maskImage: "linear-gradient(to bottom, black, transparent)",
+            WebkitMaskImage: "linear-gradient(to bottom, black, transparent)",
+          }} />
+        <div className="pointer-events-none absolute -top-24 right-0 w-[28rem] h-[28rem] rounded-full bg-[#14B8A6]/20 blur-3xl"></div>
 
-        <div className="relative max-w-6xl mx-auto px-4 md:px-6 grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
-          <div className="space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#D8CBB0] bg-white/70">
+        <div className="relative max-w-6xl mx-auto px-4 md:px-6 grid lg:grid-cols-2 gap-12 items-center">
+          <div className="text-center lg:text-left">
+            <p className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#D8CBB0] bg-white/70 text-xs font-medium text-[#6B5B45]">
               <span className="w-1.5 h-1.5 bg-[#0F766E] rounded-full animate-pulse"></span>
-              <span className="text-xs font-medium text-[#6B5B45]">Mock tests for Himachal Pradesh exams</span>
-            </div>
-
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] tracking-tight">
-              Practise like it is
-              <span className="block text-[#0F766E]">the real exam.</span>
-            </h1>
-
-            <p className="text-base md:text-lg text-[#6B5B45] leading-relaxed max-w-lg">
-              Timed mock tests for HPSSC, HPRCA, JOA IT, Patwari and more. Computer and tablet exam layouts,
-              instant results, Hindi support and a leaderboard. Start free, no login needed.
+              Mock tests for Himachal Pradesh exams
             </p>
-
-            <div className="flex flex-col sm:flex-row gap-3">
-              <a href="#free"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-white bg-[#0F766E] hover:bg-[#0B5E58] hover:shadow-lg transition">
-                Try a free mock <span aria-hidden="true">&rarr;</span>
+            <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl font-bold leading-[1.02] tracking-tight mt-5">
+              Your exam,
+              <span className="block italic text-[#0F766E]">rehearsed.</span>
+            </h1>
+            <p className="text-base md:text-lg text-[#6B5B45] leading-relaxed max-w-lg mx-auto lg:mx-0 mt-5">
+              Timed mocks for HPSSC, HPRCA, JOA IT, Patwari and more. Practise on the computer layout or the tablet
+              OMR layout, and see your rank as soon as you finish.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3 mt-7 justify-center lg:justify-start">
+              <a href="#free" className="px-7 py-4 rounded-2xl font-semibold text-white bg-[#0F766E] hover:bg-[#0B5E58] hover:shadow-xl transition">
+                Try a free mock &rarr;
               </a>
-              <Link href="/signup"
-                className="inline-flex items-center justify-center px-6 py-3.5 rounded-xl font-semibold border border-[#0F766E] text-[#0F766E] hover:bg-teal-50 transition">
+              <Link href="/signup" className="px-7 py-4 rounded-2xl font-semibold bg-white border border-[#E0D2B8] hover:border-[#0F766E] transition">
                 Create student ID
               </Link>
             </div>
-
-            <div className="flex flex-wrap gap-x-8 gap-y-3 pt-1">
-              {[["Rs 9", "Full mocks from"], ["Hindi + English", "Bilingual"], ["Instant", "Results and rank"]].map(([v, l]) => (
-                <div key={l}>
-                  <p className="font-bold text-lg">{v}</p>
-                  <p className="text-xs text-[#9A8B72]">{l}</p>
-                </div>
-              ))}
-            </div>
+            <p className="text-sm text-[#9A8B72] mt-5">No login for free mocks · Full mocks from Rs 9</p>
           </div>
 
-          {/* Portal card */}
-          <div className="w-full max-w-md mx-auto lg:ml-auto">
-            <div className="bg-white/90 backdrop-blur rounded-3xl border border-[#E8DCC6] shadow-[0_24px_60px_-24px_rgba(15,118,110,0.35)] p-6">
-              <div className="flex items-center justify-between mb-5">
-                <div>
-                  <p className="font-bold">HP Exam Achievers</p>
-                  <p className="text-xs text-[#9A8B72] mt-0.5">Choose where to go</p>
-                </div>
-                <span className="flex items-center gap-1.5 bg-[#D5F2EC] text-[#0F766E] text-xs font-medium px-2.5 py-1 rounded-full">
-                  <span className="w-1.5 h-1.5 bg-[#0F766E] rounded-full animate-pulse"></span>
-                  Open
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                <a href="#free"
-                  className="group flex items-center gap-3 p-3.5 rounded-2xl bg-[#0F766E] text-white hover:bg-[#0B5E58] transition">
-                  <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-xl flex-shrink-0">🎁</span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block font-semibold text-sm">Free mock tests</span>
-                    <span className="block text-xs text-teal-50/80">No login. Start in 30 seconds.</span>
-                  </span>
-                  <span className="group-hover:translate-x-1 transition-transform">&rarr;</span>
-                </a>
-
-                <Link href="/login?role=student"
-                  className="group flex items-center gap-3 p-3.5 rounded-2xl border border-[#E8DCC6] bg-[#FBF7EE] hover:border-[#0F766E] transition">
-                  <span className="w-10 h-10 rounded-xl bg-[#F3E7CE] flex items-center justify-center text-xl flex-shrink-0">🎓</span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block font-semibold text-sm">Student login</span>
-                    <span className="block text-xs text-[#9A8B72]">Your assigned mocks and results</span>
-                  </span>
-                  <span className="text-[#0F766E] group-hover:translate-x-1 transition-transform">&rarr;</span>
-                </Link>
-
-                <Link href="/login?role=teacher"
-                  className="group flex items-center gap-3 p-3.5 rounded-2xl border border-[#E8DCC6] bg-[#FBF7EE] hover:border-[#0F766E] transition">
-                  <span className="w-10 h-10 rounded-xl bg-[#D5F2EC] flex items-center justify-center text-xl flex-shrink-0">📚</span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block font-semibold text-sm">Teacher login</span>
-                    <span className="block text-xs text-[#9A8B72]">Manage mocks and students</span>
-                  </span>
-                  <span className="text-[#0F766E] group-hover:translate-x-1 transition-transform">&rarr;</span>
-                </Link>
-              </div>
-
-              <div className="flex items-center justify-between pt-4 mt-4 border-t border-[#F1E8D6] text-xs">
-                <Link href="/signup" className="font-semibold text-[#0F766E] hover:underline">New here? Create ID</Link>
-                <button onClick={openWhatsApp} className="font-semibold text-[#0F766E] hover:underline">WhatsApp us</button>
-              </div>
-            </div>
-          </div>
+          <ExamPreview />
         </div>
       </section>
 
       {/* FREE MOCKS */}
-      <section id="free" className="scroll-mt-20 py-14 md:py-20">
-        <div className="max-w-6xl mx-auto px-4 md:px-6">
-          <div className="text-center mb-10">
-            <span className="inline-block text-xs font-semibold tracking-wide uppercase text-[#0F766E] bg-[#D5F2EC] px-3 py-1 rounded-full mb-3">
-              Free to try
-            </span>
-            <h2 className="text-2xl md:text-4xl font-bold">Take a free mock now</h2>
-            <p className="text-[#6B5B45] mt-2 max-w-xl mx-auto text-sm md:text-base">
-              No login. Enter your name and district, take the test, see your score and rank, then share it with friends.
-            </p>
+      <section id="free" className="scroll-mt-20 px-3">
+        <div className="max-w-6xl mx-auto rounded-[2rem] bg-[#0F766E] text-white px-4 py-10 md:px-10 md:py-14">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 mb-8">
+            <div>
+              <h2 className="font-display text-3xl md:text-4xl font-bold">Take a free mock now</h2>
+              <p className="text-teal-50/90 mt-2 text-sm md:text-base">Pick a test, then choose Computer (CBT) or Tablet (TBT).</p>
+            </div>
+            {freeMocks.length > 0 && (
+              <Link href="/free" className="text-sm font-semibold underline underline-offset-4">See all free mocks</Link>
+            )}
           </div>
 
           {freeLoading ? (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="h-56 rounded-3xl bg-white/60 border border-[#E8DCC6] animate-pulse"></div>
-              ))}
+              {[0, 1, 2].map((i) => <div key={i} className="h-60 rounded-3xl bg-white/10 animate-pulse"></div>)}
             </div>
           ) : freeMocks.length === 0 ? (
-            <div className="text-center py-12 bg-white/70 border border-dashed border-[#E0D2B8] rounded-3xl">
-              <p className="text-[#6B5B45] mb-1">New free mocks are coming soon.</p>
-              <p className="text-sm text-[#9A8B72] mb-5">Message us and we will tell you when the next one opens.</p>
-              <button onClick={openWhatsApp}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#0F766E] hover:bg-[#0B5E58] transition">
-                WhatsApp us
-              </button>
+            <div className="text-center py-12 border border-dashed border-white/40 rounded-3xl">
+              <p className="mb-4">New free mocks are coming soon.</p>
+              <button onClick={openWhatsApp} className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-white text-[#0F766E]">WhatsApp us</button>
             </div>
           ) : (
-            <>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {freeMocks.slice(0, 3).map((m) => <FreeCard key={m.id} m={m} />)}
-              </div>
-              <div className="text-center mt-7">
-                <Link href="/free" className="text-sm font-semibold text-[#0F766E] hover:underline">
-                  See all free mocks &rarr;
-                </Link>
-              </div>
-            </>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {freeMocks.slice(0, 3).map((m) => <FreeCard key={m.id} m={m} />)}
+            </div>
           )}
         </div>
       </section>
 
       {/* STATS (real numbers only, shown when worth showing) */}
       {showStats && stats && (
-        <section className="py-10 bg-[#0F766E] text-white">
+        <section className="pt-14">
           <div className="max-w-4xl mx-auto px-4 grid grid-cols-3 gap-4 text-center">
-            {[
-              [stats.students, "Students"],
-              [stats.tests, "Tests taken"],
-              [stats.mocks, "Mocks"],
-            ].map(([v, l]) => (
+            {[[stats.students, "Students"], [stats.tests, "Tests taken"], [stats.mocks, "Mocks"]].map(([v, l]) => (
               <div key={String(l)}>
-                <p className="text-2xl sm:text-4xl font-bold">{Number(v).toLocaleString("en-IN")}</p>
-                <p className="text-xs sm:text-sm text-teal-50/80 mt-1">{l}</p>
+                <p className="font-display text-3xl sm:text-5xl font-bold text-[#0F766E]">{Number(v).toLocaleString("en-IN")}</p>
+                <p className="text-xs sm:text-sm text-[#6B5B45] mt-1">{l}</p>
               </div>
             ))}
           </div>
@@ -354,21 +334,16 @@ export default function Home() {
       )}
 
       {/* FEATURES */}
-      <section id="features" className="scroll-mt-20 py-14 md:py-20">
+      <section id="features" className="scroll-mt-20 py-16 md:py-24">
         <div className="max-w-6xl mx-auto px-4 md:px-6">
-          <div className="text-center mb-10">
-            <span className="inline-block text-xs font-semibold tracking-wide uppercase text-[#B7791F] bg-[#F8EBCB] px-3 py-1 rounded-full mb-3">
-              Why practise here
-            </span>
-            <h2 className="text-2xl md:text-4xl font-bold">Built around the real exam</h2>
-          </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <h2 className="font-display text-3xl md:text-4xl font-bold mb-8 max-w-md">Built around the real exam</h2>
+          <div className="grid md:grid-cols-3 gap-3">
             {FEATURES.map((f) => (
               <div key={f.title}
-                className="bg-white rounded-3xl border border-[#E8DCC6] p-5 hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
-                <div className="w-11 h-11 rounded-2xl bg-[#D5F2EC] flex items-center justify-center text-xl mb-4">{f.icon}</div>
-                <h3 className="font-bold mb-1.5">{f.title}</h3>
-                <p className="text-sm text-[#6B5B45] leading-relaxed">{f.desc}</p>
+                className={"rounded-3xl border p-6 transition hover:-translate-y-1 hover:shadow-xl " + f.span + " " +
+                  (f.dark ? "bg-[#12312E] border-[#12312E] text-white" : "bg-white border-[#E8DCC6]")}>
+                <h3 className="font-display text-xl font-bold mb-2">{f.title}</h3>
+                <p className={"text-sm leading-relaxed " + (f.dark ? "text-teal-50/80" : "text-[#6B5B45]")}>{f.desc}</p>
               </div>
             ))}
           </div>
@@ -376,14 +351,14 @@ export default function Home() {
       </section>
 
       {/* HOW IT WORKS */}
-      <section className="py-14 md:py-20 bg-white/60 border-y border-[#E8DCC6]">
-        <div className="max-w-5xl mx-auto px-4 md:px-6">
-          <h2 className="text-2xl md:text-4xl font-bold text-center mb-10">How it works</h2>
-          <div className="grid md:grid-cols-3 gap-4">
+      <section className="pb-16 md:pb-24">
+        <div className="max-w-6xl mx-auto px-4 md:px-6">
+          <h2 className="font-display text-3xl md:text-4xl font-bold mb-8">How it works</h2>
+          <div className="grid md:grid-cols-3 gap-6">
             {STEPS.map((s) => (
-              <div key={s.n} className="bg-[#FBF7EE] rounded-3xl border border-[#E8DCC6] p-6">
-                <span className="w-9 h-9 rounded-full bg-[#0F766E] text-white font-bold flex items-center justify-center mb-4">{s.n}</span>
-                <h3 className="font-bold mb-1">{s.title}</h3>
+              <div key={s.n} className="border-t-2 border-[#12312E] pt-4">
+                <p className="font-display text-4xl text-[#B7791F]">{s.n}</p>
+                <h3 className="font-bold mt-3 mb-1">{s.title}</h3>
                 <p className="text-sm text-[#6B5B45] leading-relaxed">{s.desc}</p>
               </div>
             ))}
@@ -395,7 +370,7 @@ export default function Home() {
       {REVIEWS.length > 0 && (
         <section className="py-14 md:py-20">
           <div className="max-w-6xl mx-auto px-4 md:px-6">
-            <h2 className="text-2xl md:text-4xl font-bold text-center mb-10">What students say</h2>
+            <h2 className="font-display text-3xl md:text-4xl font-bold text-center mb-10">What students say</h2>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {REVIEWS.map((r, i) => (
                 <div key={i} className="bg-white rounded-3xl border border-[#E8DCC6] p-5">
@@ -413,15 +388,15 @@ export default function Home() {
       {/* WHATSAPP CTA */}
       <section className="py-14 md:py-20">
         <div className="max-w-3xl mx-auto px-4">
-          <div className="rounded-3xl bg-[#0F766E] text-white text-center p-8 md:p-12 relative overflow-hidden">
+          <div className="rounded-[2rem] bg-[#12312E] text-white text-center p-8 md:p-14 relative overflow-hidden">
             <div className="pointer-events-none absolute -top-10 -right-10 w-40 h-40 rounded-full bg-white/10"></div>
-            <h2 className="text-2xl md:text-3xl font-bold mb-2 relative">Full mocks start at Rs 9</h2>
+            <h2 className="font-display text-3xl md:text-5xl font-bold mb-3 relative">Full mocks start at Rs 9</h2>
             <p className="text-teal-50/90 mb-6 text-sm md:text-base relative">
               Message us on WhatsApp. We will set up your access and share your mock link and password.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center relative">
               <button onClick={openWhatsApp}
-                className="px-6 py-3.5 rounded-xl font-semibold bg-white text-[#0F766E] hover:bg-[#F0FBF8] transition">
+                className="px-6 py-3.5 rounded-xl font-semibold bg-[#FBBF24] text-[#12312E] hover:bg-[#FCD34D] transition">
                 Message on WhatsApp
               </button>
               <Link href="/login?role=student"
@@ -438,7 +413,7 @@ export default function Home() {
       <section id="about" className="scroll-mt-20 pb-14 md:pb-20">
         <div className="max-w-5xl mx-auto px-4 md:px-6">
           <div className="text-center mb-8">
-            <h2 className="text-2xl md:text-4xl font-bold">About us</h2>
+            <h2 className="font-display text-3xl md:text-4xl font-bold">About us</h2>
             <p className="text-[#6B5B45] mt-2 max-w-xl mx-auto text-sm md:text-base">
               We build mock tests for Himachal Pradesh exam aspirants, at a price every student can afford.
             </p>

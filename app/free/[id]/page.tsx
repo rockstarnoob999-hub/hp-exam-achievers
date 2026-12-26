@@ -4,42 +4,23 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { HP_DISTRICTS } from "@/lib/districts";
+import CbtLayout from "@/components/free/CbtLayout";
+import TabletLayout from "@/components/free/TabletLayout";
+import { Question, Resp, fmtTime } from "@/components/free/shared";
 
-type Question = {
-  id: string;
-  question_text: string;
-  question_text_hi?: string | null;
-  image_url?: string | null;
-  option_a: string; option_b: string; option_c: string; option_d: string;
-  option_a_hi?: string | null; option_b_hi?: string | null;
-  option_c_hi?: string | null; option_d_hi?: string | null;
-  option_a_image?: string | null; option_b_image?: string | null;
-  option_c_image?: string | null; option_d_image?: string | null;
-  marks: number;
-};
+type Mode = "cbt" | "tbt";
 
-type Resp = { selected?: string; marked?: boolean };
-type Status = "answered" | "not_answered" | "not_visited" | "marked" | "answered_marked";
-
-const STATUS_STYLE: Record<Status, string> = {
-  answered: "bg-green-500 text-white rounded-t-xl",
-  not_answered: "bg-red-500 text-white rounded-b-xl",
-  not_visited: "bg-gray-100 text-gray-700 border border-gray-300 rounded",
-  marked: "bg-purple-600 text-white rounded-full",
-  answered_marked: "bg-purple-600 text-white rounded-full ring-2 ring-green-400",
-};
-
-function fmtTime(total: number) {
-  const h = Math.floor(total / 3600).toString().padStart(2, "0");
-  const m = Math.floor((total % 3600) / 60).toString().padStart(2, "0");
-  const s = (total % 60).toString().padStart(2, "0");
-  return h + ":" + m + ":" + s;
-}
+const MODES: { id: Mode; label: string; text: string }[] = [
+  { id: "cbt", label: "CBT (Computer)", text: "One question at a time with a question palette." },
+  { id: "tbt", label: "TBT (Tablet)", text: "Question paper with OMR sheet, tap and hold to mark." },
+];
 
 export default function FreeExamPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const KEY = "free_attempt_" + id;
+  const MODE_KEY = "free_mode_" + id;
+  const [mode, setMode] = useState<Mode>("cbt");
 
   const [phase, setPhase] = useState<"loading" | "missing" | "intro" | "exam" | "submitting">("loading");
   const [listMock, setListMock] = useState<any>(null);
@@ -53,11 +34,7 @@ export default function FreeExamPage() {
   const [mock, setMock] = useState<any>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [responses, setResponses] = useState<Record<string, Resp>>({});
-  const [visited, setVisited] = useState<Set<string>>(new Set());
-  const [current, setCurrent] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(0);
-  const [hindi, setHindi] = useState(false);
-  const [showPanel, setShowPanel] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [syncWarning, setSyncWarning] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -68,6 +45,7 @@ export default function FreeExamPage() {
   const endAtRef = useRef(0);
   const submittedRef = useRef(false);
   const autoRef = useRef(false);
+  const queueRef = useRef<Record<string, Promise<unknown>>>({});
 
   const examOn = phase === "exam";
 
@@ -88,7 +66,7 @@ export default function FreeExamPage() {
               marked_for_review: !!r?.marked,
             }),
           });
-          if (res.ok || (res.status >= 400 && res.status < 500)) failedRef.current.delete(qid);
+          if (res.ok || res.status === 409) failedRef.current.delete(qid);
         } catch {
           // still offline, try again later
         }
@@ -103,9 +81,10 @@ export default function FreeExamPage() {
       submittedRef.current = true;
       setSubmitError("");
       setShowConfirm(false);
-      setShowPanel(false);
       setPhase("submitting");
       try {
+        // wait for answers that are still on their way, then retry any that failed
+        await Promise.all(Object.values(queueRef.current));
         await resendFailed();
         // Do not submit while answers are still unsaved, or they would count as skipped.
         // If time is already over there is nothing more to wait for.
@@ -145,13 +124,11 @@ export default function FreeExamPage() {
     });
     responsesRef.current = restored;
     setResponses(restored);
-    setVisited(new Set(Object.keys(restored)));
     setAttemptId(aid);
     setMock(m);
     setQuestions(qs);
     endAtRef.current = Date.now() + remaining * 1000;
     setSecondsLeft(remaining);
-    setCurrent(0);
     setResumed(wasResumed);
     setPhase("exam");
   }
@@ -160,6 +137,11 @@ export default function FreeExamPage() {
     let cancelled = false;
 
     async function init() {
+      // Home page links can preselect a mode, e.g. /free/<id>?mode=tbt
+      try {
+        const wanted = new URLSearchParams(window.location.search).get("mode") || localStorage.getItem(MODE_KEY);
+        if (wanted === "cbt" || wanted === "tbt") setMode(wanted);
+      } catch {}
       try {
         const p = JSON.parse(localStorage.getItem("free_profile") || "{}");
         if (p.name) setName(p.name);
@@ -182,8 +164,17 @@ export default function FreeExamPage() {
           const res = await fetch("/api/free/attempt/" + saved);
           if (res.ok) {
             const data = await res.json();
+            if (data.status !== "in_progress" && !cancelled) {
+              localStorage.removeItem(KEY);
+              router.replace("/free/result/" + saved);
+              return;
+            }
             if (data.status === "in_progress" && !cancelled) {
               if (data.name) setName(data.name);
+              try {
+                const used = localStorage.getItem(MODE_KEY);
+                if (used === "cbt" || used === "tbt") setMode(used);
+              } catch {}
               beginExam(saved, data.mock, data.questions || [], data.remaining_seconds, data.answers || [], true);
               return;
             }
@@ -216,6 +207,7 @@ export default function FreeExamPage() {
       }
       try {
         localStorage.setItem(KEY, data.attempt_id);
+        localStorage.setItem(MODE_KEY, mode);
         localStorage.setItem("free_profile", JSON.stringify({ name, district }));
       } catch {}
       beginExam(data.attempt_id, data.mock, data.questions || [], data.remaining_seconds, [], false);
@@ -252,59 +244,32 @@ export default function FreeExamPage() {
 
   useEffect(() => {
     window.addEventListener("online", resendFailed);
-    return () => window.removeEventListener("online", resendFailed);
+    const t = setInterval(() => { if (failedRef.current.size > 0) resendFailed(); }, 10000);
+    return () => { window.removeEventListener("online", resendFailed); clearInterval(t); };
   }, [resendFailed]);
 
-  useEffect(() => {
-    if (!examOn || !questions[current]) return;
-    const qid = questions[current].id;
-    setVisited((prev) => {
-      if (prev.has(qid)) return prev;
-      const next = new Set(prev);
-      next.add(qid);
-      return next;
-    });
-  }, [examOn, current, questions]);
-
-  // ---------- helpers ----------
+  // ---------- saving one answer ----------
   function persist(qid: string, selected: string | null, marked: boolean) {
     const next = { ...responsesRef.current, [qid]: { selected: selected ?? undefined, marked } };
     responsesRef.current = next;
     setResponses(next);
     if (!attemptId) return;
-    fetch("/api/free/attempt/" + attemptId, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question_id: qid, selected_option: selected, marked_for_review: marked }),
-    })
-      .then((res) => {
-        if (res.ok || (res.status >= 400 && res.status < 500)) failedRef.current.delete(qid);
-        else failedRef.current.add(qid);
-        setSyncWarning(failedRef.current.size > 0);
+    const send = () =>
+      fetch("/api/free/attempt/" + attemptId, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question_id: qid, selected_option: selected, marked_for_review: marked }),
       })
-      .catch(() => {
-        failedRef.current.add(qid);
-        setSyncWarning(true);
-      });
-  }
-
-  function getStatus(qid: string): Status {
-    const r = responses[qid];
-    const sel = !!r?.selected;
-    const mk = !!r?.marked;
-    if (sel && mk) return "answered_marked";
-    if (sel) return "answered";
-    if (mk) return "marked";
-    if (visited.has(qid)) return "not_answered";
-    return "not_visited";
-  }
-
-  function goNext() {
-    setCurrent((c) => Math.min(questions.length - 1, c + 1));
-  }
-
-  function txt(en: string, hi?: string | null) {
-    return hindi && hi ? hi : en;
+        .then((res) => {
+          if (res.ok || res.status === 409) failedRef.current.delete(qid);
+          else failedRef.current.add(qid);
+          setSyncWarning(failedRef.current.size > 0);
+        })
+        .catch(() => {
+          failedRef.current.add(qid);
+          setSyncWarning(true);
+        });
+    queueRef.current[qid] = (queueRef.current[qid] || Promise.resolve()).then(send);
   }
 
   // ================= SCREENS =================
@@ -370,7 +335,7 @@ export default function FreeExamPage() {
 
             <ul className="text-xs text-[#6B5B45] space-y-1.5 mb-5 list-disc pl-4">
               <li>The timer starts when you press Start. The test submits itself when time ends.</li>
-              <li>Your answers are saved as you click. If your internet drops, open this same link on the same phone or browser to continue.</li>
+              <li>Your answers are saved as you mark them. If your internet drops, open this same link on the same phone or browser to continue.</li>
               {negative > 0 && <li>There is negative marking of {negative} for each wrong answer.</li>}
               <li>You will see your score, rank and the correct answers after you submit.</li>
             </ul>
@@ -396,6 +361,20 @@ export default function FreeExamPage() {
                   ))}
                 </select>
               </div>
+              <fieldset>
+                <legend className="block text-xs font-medium text-[#6B5B45] mb-1.5">Choose exam mode</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {MODES.map((m) => (
+                    <label key={m.id}
+                      className={"cursor-pointer rounded-xl border-2 p-3 transition " +
+                        (mode === m.id ? "border-[#0F766E] bg-[#E6F7F3]" : "border-[#E4D9C6] bg-white hover:border-[#0F766E]/50")}>
+                      <input type="radio" name="mode" className="sr-only" checked={mode === m.id} onChange={() => setMode(m.id)} />
+                      <span className="block text-sm font-bold text-[#1F2937]">{m.label}</span>
+                      <span className="block text-[11px] leading-snug text-[#6B5B45] mt-1">{m.text}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <label className="flex items-start gap-2 text-xs text-[#6B5B45] cursor-pointer pt-1">
                 <input type="checkbox" className="mt-0.5" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
                 I have read the instructions and I am ready to start.
@@ -417,242 +396,56 @@ export default function FreeExamPage() {
   }
 
   // ================= EXAM =================
-  const q = questions[current];
-  const hasHindi = questions.some((x) => !!x.question_text_hi);
-  const counts = { answered: 0, not_answered: 0, not_visited: 0, marked: 0, answered_marked: 0 };
-  questions.forEach((x) => { counts[getStatus(x.id)]++; });
-  const negative = Number(mock?.negative_marking || 0);
+  const Layout = mode === "tbt" ? TabletLayout : CbtLayout;
+  const answered = questions.filter((x) => !!responses[x.id]?.selected).length;
+  const marked = questions.filter((x) => !!responses[x.id]?.marked).length;
 
   return (
-    <div className="flex flex-col bg-[#F6F0E6] overflow-hidden select-none" style={{ height: "100dvh" }}>
-      <header className="bg-[#0F766E] text-white px-3 md:px-5 py-2 flex items-center justify-between gap-3 flex-shrink-0">
-        <div className="min-w-0">
-          <p className="font-bold text-sm truncate">{mock?.title}</p>
-          <p className="text-xs text-teal-100 truncate">{name}</p>
-        </div>
-        <div className="flex items-center gap-2 md:gap-3 flex-shrink-0">
-          {hasHindi && (
-            <select
-              value={hindi ? "hi" : "en"}
-              onChange={(e) => setHindi(e.target.value === "hi")}
-              className="text-gray-800 text-xs px-2 py-1 rounded hidden sm:block">
-              <option value="en">English</option>
-              <option value="hi">Hindi</option>
-            </select>
-          )}
-          <div className={"px-3 py-1 rounded font-mono font-bold text-sm md:text-base " + (
-            secondsLeft < 300 ? "bg-red-600 text-white animate-pulse" : "bg-white text-[#0F766E]"
-          )}>
-            {fmtTime(secondsLeft)}
-          </div>
-          <button
-            onClick={() => setShowPanel(true)}
-            className="lg:hidden bg-white/15 border border-white/30 px-3 py-1 rounded text-xs font-medium">
-            Palette
-          </button>
-        </div>
-      </header>
-
-      {syncWarning && (
-        <div className="bg-red-50 border-b border-red-200 px-3 py-1.5 text-xs text-red-600 text-center flex-shrink-0">
-          Some answers could not be saved. Check your internet. They will be sent again automatically.
-        </div>
-      )}
-      {resumed && (
-        <div className="bg-blue-50 border-b border-blue-200 px-3 py-1.5 text-xs text-blue-700 text-center flex items-center justify-center gap-3 flex-shrink-0">
-          Resumed from where you left off. Your answers and remaining time are restored.
-          <button onClick={() => setResumed(false)} className="font-bold">x</button>
-        </div>
-      )}
-
-      <div className="flex-1 flex min-h-0 relative">
-        <section className="flex-1 flex flex-col min-w-0 bg-white">
-          {q && (
-            <>
-              <div className="border-b border-gray-200 px-3 md:px-5 py-2 flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
-                <p className="font-bold text-sm text-gray-800">Question {current + 1} of {questions.length}</p>
-                <p className="text-xs text-gray-500">
-                  Marks: <b className="text-green-600">{q.marks}</b>
-                  {negative > 0 && <> | Negative: <b className="text-red-500">{negative}</b></>}
-                </p>
-              </div>
-
-              <div className="flex-1 overflow-y-auto px-3 md:px-5 py-4">
-                <p className="text-sm md:text-base text-gray-900 leading-relaxed whitespace-pre-line">
-                  {txt(q.question_text, q.question_text_hi)}
-                </p>
-                {q.image_url && (
-                  <img src={q.image_url} alt="question diagram"
-                    className="max-w-full max-h-72 mt-3 border border-gray-200 object-contain" />
-                )}
-
-                <div className="mt-5 space-y-2.5">
-                  {(["a", "b", "c", "d"] as const).map((opt, idx) => {
-                    const optText = txt((q as any)["option_" + opt], (q as any)["option_" + opt + "_hi"]);
-                    const optImage = (q as any)["option_" + opt + "_image"];
-                    const selected = responses[q.id]?.selected === opt;
-                    return (
-                      <label
-                        key={opt}
-                        className={"flex items-start gap-3 px-3 py-2.5 border rounded-lg cursor-pointer transition " + (
-                          selected ? "bg-teal-50 border-[#0F766E]" : "bg-white border-gray-300 hover:bg-gray-50"
-                        )}>
-                        <input
-                          type="radio"
-                          name={"q-" + q.id}
-                          checked={selected}
-                          onChange={() => persist(q.id, opt, !!responses[q.id]?.marked)}
-                          className="mt-1 accent-[#0F766E] flex-shrink-0"
-                        />
-                        <div className="flex-1 text-sm text-gray-800">
-                          <span className="font-semibold mr-2">{idx + 1}.</span>
-                          {optText}
-                          {optImage && (
-                            <img src={optImage} alt={"option " + (idx + 1)}
-                              className="max-w-full max-h-44 mt-2 border border-gray-200 object-contain" />
-                          )}
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="border-t border-gray-200 bg-[#FAF6EE] px-3 md:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    onClick={() => { persist(q.id, responses[q.id]?.selected ?? null, true); goNext(); }}
-                    className="px-3 py-2 text-xs md:text-sm font-medium border border-gray-400 bg-white rounded-lg hover:bg-gray-100 transition">
-                    Mark for Review &amp; Next
-                  </button>
-                  <button
-                    onClick={() => persist(q.id, null, !!responses[q.id]?.marked)}
-                    className="px-3 py-2 text-xs md:text-sm font-medium border border-gray-400 bg-white rounded-lg hover:bg-gray-100 transition">
-                    Clear Response
-                  </button>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setCurrent((c) => Math.max(0, c - 1))}
-                    disabled={current === 0}
-                    className="px-3 py-2 text-xs md:text-sm font-medium border border-gray-400 bg-white rounded-lg hover:bg-gray-100 transition disabled:opacity-40">
-                    &lt;&lt; Back
-                  </button>
-                  <button
-                    onClick={goNext}
-                    disabled={current === questions.length - 1}
-                    className="px-4 py-2 text-xs md:text-sm font-semibold text-white bg-[#0F766E] rounded-lg hover:bg-[#0B5E58] transition disabled:opacity-40">
-                    Save &amp; Next &gt;&gt;
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
-        </section>
-
-        {showPanel && (
-          <div className="fixed inset-0 bg-black/40 z-40 lg:hidden" onClick={() => setShowPanel(false)}></div>
-        )}
-        <aside className={
-          "bg-[#F3EBDC] border-l border-[#E0D2B8] flex flex-col w-72 flex-shrink-0 z-50 " +
-          "fixed inset-y-0 right-0 transition-transform duration-300 lg:static lg:translate-x-0 " +
-          (showPanel ? "translate-x-0" : "translate-x-full")
-        }>
-          <div className="flex items-center justify-between px-3 py-3 bg-white border-b border-[#E0D2B8] flex-shrink-0">
-            <p className="text-sm font-bold text-gray-800">Question palette</p>
-            <button onClick={() => setShowPanel(false)} className="lg:hidden text-gray-500 text-sm underline">Close</button>
-          </div>
-
-          <div className="px-3 py-3 grid grid-cols-2 gap-x-2 gap-y-2 text-xs text-gray-700 bg-white border-b border-[#E0D2B8] flex-shrink-0">
-            {([
-              ["answered", "Answered", counts.answered],
-              ["not_answered", "Not Answered", counts.not_answered],
-              ["not_visited", "Not Visited", counts.not_visited],
-              ["marked", "Marked for Review", counts.marked],
-            ] as [Status, string, number][]).map(([st, label, n]) => (
-              <div key={st} className="flex items-center gap-1.5">
-                <span className={"w-7 h-7 flex items-center justify-center text-xs font-bold flex-shrink-0 " + STATUS_STYLE[st]}>{n}</span>
-                <span className="leading-tight">{label}</span>
-              </div>
-            ))}
-            <div className="col-span-2 flex items-center gap-1.5">
-              <span className={"w-7 h-7 flex items-center justify-center text-xs font-bold flex-shrink-0 " + STATUS_STYLE.answered_marked}>{counts.answered_marked}</span>
-              <span className="leading-tight">Answered &amp; Marked for Review</span>
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-3">
-            <div className="grid grid-cols-5 gap-2">
-              {questions.map((qq, i) => (
-                <button
-                  key={qq.id}
-                  onClick={() => { setCurrent(i); setShowPanel(false); }}
-                  className={"h-9 text-xs font-bold transition " + STATUS_STYLE[getStatus(qq.id)] +
-                    (current === i ? " outline outline-2 outline-offset-1 outline-[#0F766E]" : "")}>
-                  {i + 1}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="p-3 border-t border-[#E0D2B8] bg-white flex-shrink-0 space-y-2">
-            {hasHindi && (
-              <select
-                value={hindi ? "hi" : "en"}
-                onChange={(e) => setHindi(e.target.value === "hi")}
-                className="sm:hidden w-full text-xs border border-gray-300 px-2 py-1.5 rounded">
-                <option value="en">View in: English</option>
-                <option value="hi">View in: Hindi</option>
-              </select>
-            )}
-            <button
-              onClick={() => { setShowPanel(false); setSubmitError(""); setShowConfirm(true); }}
-              className="w-full py-2.5 text-sm font-semibold text-white bg-[#2e9b4f] hover:bg-[#25803f] rounded-lg transition">
-              Submit
-            </button>
-          </div>
-        </aside>
-      </div>
+    <>
+      <Layout
+        title={mock?.title || ""}
+        name={name}
+        negative={Number(mock?.negative_marking || 0)}
+        questions={questions}
+        responses={responses}
+        secondsLeft={secondsLeft}
+        syncWarning={syncWarning}
+        resumed={resumed}
+        hideResumed={() => setResumed(false)}
+        save={persist}
+        askSubmit={() => { setSubmitError(""); setShowConfirm(true); }}
+      />
 
       {showConfirm && (
         <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-md shadow-2xl rounded-xl overflow-hidden">
             <div className="bg-[#0F766E] text-white px-4 py-3 font-semibold text-sm">Test summary</div>
             <div className="p-4">
-              <table className="w-full text-sm border border-gray-200">
-                <tbody>
-                  <tr className="border-b border-gray-200">
-                    <td className="px-3 py-2 text-gray-600">Total Questions</td>
-                    <td className="px-3 py-2 font-bold text-right">{questions.length}</td>
-                  </tr>
-                  <tr className="border-b border-gray-200">
-                    <td className="px-3 py-2 text-gray-600">Answered</td>
-                    <td className="px-3 py-2 font-bold text-right text-green-600">{counts.answered + counts.answered_marked}</td>
-                  </tr>
-                  <tr className="border-b border-gray-200">
-                    <td className="px-3 py-2 text-gray-600">Not Answered</td>
-                    <td className="px-3 py-2 font-bold text-right text-red-500">{counts.not_answered + counts.not_visited + counts.marked}</td>
-                  </tr>
-                  <tr>
-                    <td className="px-3 py-2 text-gray-600">Marked for Review</td>
-                    <td className="px-3 py-2 font-bold text-right text-purple-600">{counts.marked + counts.answered_marked}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <p className="text-xs text-gray-500 mt-3">Are you sure you want to submit? You cannot change your answers after submitting.</p>
+              <div className="grid grid-cols-2 gap-2 text-center">
+                {([
+                  ["Total", questions.length, "text-gray-800"],
+                  ["Answered", answered, "text-green-600"],
+                  ["Not answered", questions.length - answered, "text-red-500"],
+                  ["Marked for review", marked, "text-purple-600"],
+                ] as [string, number, string][]).map(([label, n, color]) => (
+                  <div key={label} className="border border-gray-200 rounded-lg p-3">
+                    <p className="text-xs text-gray-500">{label}</p>
+                    <p className={"text-xl font-bold " + color}>{n}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-gray-500 mt-3">You cannot change your answers after submitting.</p>
               <p className="text-xs text-gray-400 mt-1">Time left: {fmtTime(secondsLeft)}</p>
               {submitError && (
                 <p className="text-sm text-red-500 bg-red-50 border border-red-200 rounded-lg p-3 mt-3">{submitError}</p>
               )}
             </div>
             <div className="px-4 pb-4 flex gap-2">
-              <button
-                onClick={() => setShowConfirm(false)}
+              <button onClick={() => setShowConfirm(false)}
                 className="flex-1 py-2.5 text-sm font-medium border border-gray-400 rounded-lg hover:bg-gray-100 transition">
                 No, go back
               </button>
-              <button
-                onClick={() => handleSubmit(false)}
+              <button onClick={() => handleSubmit(false)}
                 className="flex-1 py-2.5 text-sm font-semibold text-white bg-[#2e9b4f] hover:bg-[#25803f] rounded-lg transition">
                 Yes, submit
               </button>
@@ -660,6 +453,6 @@ export default function FreeExamPage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
