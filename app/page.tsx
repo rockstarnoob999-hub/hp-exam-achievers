@@ -27,7 +27,7 @@ function openWhatsApp() {
   window.open("https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(WHATSAPP_MESSAGE), "_blank");
 }
 
-function LiveClock() {
+function LiveClock({ className }: { className: string }) {
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -36,13 +36,13 @@ function LiveClock() {
     return () => clearInterval(t);
   }, []);
 
-  if (!now) return <div className="hidden xl:block w-52 h-8" />;
+  if (!now) return <div className={"h-8 " + className} />;
 
   const time = now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
   const date = now.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
   return (
-    <div className="hidden xl:flex items-center gap-2 px-2">
+    <div className={"h-8 items-center justify-center gap-2 px-2 whitespace-nowrap " + className}>
       <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
       <span className="text-xs font-mono text-[#6B5B45]">
         <b className="text-[#1F2937]">{time}</b>
@@ -211,11 +211,11 @@ export default function Home() {
           <div className="h-14 px-3 md:px-4 flex items-center justify-between gap-3">
             <Link href="/" className="flex items-center gap-2 flex-shrink-0">
               <span className="w-9 h-9 rounded-xl bg-[#0F766E] text-white font-bold flex items-center justify-center">H</span>
-              <span className="font-bold text-sm sm:text-base">HP <span className="text-[#B7791F]">Exam Achievers</span></span>
+              <span className="font-bold text-xs min-[360px]:text-sm sm:text-base whitespace-nowrap">HP <span className="text-[#B7791F]">Exam Achievers</span></span>
             </Link>
 
             <div className="hidden md:flex items-center gap-5">
-              <LiveClock />
+              <LiveClock className="hidden xl:flex" />
               {links.map(([href, label]) => (
                 <a key={href} href={href} className="text-sm text-[#6B5B45] hover:text-[#0F766E] font-medium transition">{label}</a>
               ))}
@@ -234,6 +234,9 @@ export default function Home() {
             </div>
           </div>
 
+          {/* Live time and date on phones and tablets */}
+          <LiveClock className="flex xl:hidden border-t border-[#E8DCC6]" />
+
           {menuOpen && (
             <div className="md:hidden border-t border-[#E8DCC6] p-3 space-y-1">
               {links.map(([href, label]) => (
@@ -250,7 +253,7 @@ export default function Home() {
       </nav>
 
       {/* HERO */}
-      <section className="relative pt-28 pb-16 md:pt-36 md:pb-24">
+      <section className="relative pt-36 pb-16 md:pt-40 md:pb-24 xl:pt-36">
         <div className="pointer-events-none absolute inset-0 opacity-60"
           style={{
             backgroundImage: "radial-gradient(#D8CBB0 1px, transparent 1px)",
@@ -290,7 +293,7 @@ export default function Home() {
       </section>
 
       {/* FREE MOCKS */}
-      <section id="free" className="scroll-mt-20 px-3">
+      <section id="free" className="scroll-mt-28 xl:scroll-mt-20 px-3">
         <div className="max-w-6xl mx-auto rounded-[2rem] bg-[#0F766E] text-white px-4 py-10 md:px-10 md:py-14">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 mb-8">
             <div>
@@ -334,7 +337,7 @@ export default function Home() {
       )}
 
       {/* FEATURES */}
-      <section id="features" className="scroll-mt-20 py-16 md:py-24">
+      <section id="features" className="scroll-mt-28 xl:scroll-mt-20 py-16 md:py-24">
         <div className="max-w-6xl mx-auto px-4 md:px-6">
           <h2 className="font-display text-3xl md:text-4xl font-bold mb-8 max-w-md">Built around the real exam</h2>
           <div className="grid md:grid-cols-3 gap-3">
@@ -410,7 +413,7 @@ export default function Home() {
       </section>
 
       {/* ABOUT */}
-      <section id="about" className="scroll-mt-20 pb-14 md:pb-20">
+      <section id="about" className="scroll-mt-28 xl:scroll-mt-20 pb-14 md:pb-20">
         <div className="max-w-5xl mx-auto px-4 md:px-6">
           <div className="text-center mb-8">
             <h2 className="font-display text-3xl md:text-4xl font-bold">About us</h2>
